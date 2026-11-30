@@ -33,6 +33,9 @@
     if (project.backgroundMode === undefined) project.backgroundMode = 'transparent';
     if (project.backgroundColor === undefined) project.backgroundColor = '#10131c';
     if (project.trapezoid === undefined) project.trapezoid = { angle: 8, borderWidth: 4, borderColor: '#ffffff', slideDuration: 0.8, interval: 0.25, startAt: 0 };
+    if (project.mode === 'mystery' && project.mystery === undefined) {
+      project.mystery = {revealAt:7.5, itemIndex:2, title:'星鉄のメイス', description:'星鉄を鍛えて作ったメイス。\n銀色の穂先に、淡い星明かりを宿す。'};
+    }
     if (project.mode === 'quad' && project.quad === undefined) project.quad = { layout:'columns', angle:0, borderWidth:4, borderColor:'#ffffff', slideDuration:0.8, interval:0.25, startAt:0 };
     if (project.mode === 'half' && project.half === undefined) {
       project.half = { layout:'columns', borderWidth:4, borderColor:'#ffffff', slideDuration:0.8, interval:0.25, startAt:0 };
@@ -222,7 +225,7 @@
     return lo ? dimValue(curve.segments[lo - 1], time, curve.fade) : curve.initial;
   }
   function activeCards(project) {
-    var cards = project.cards || [], count = project.mode === 'highlight' ? 1 : splitCount(project);
+    var cards = project.cards || [], count = project.mode === 'highlight' ? 1 : project.mode === 'mystery' ? 5 : splitCount(project);
     return count ? cards.slice(0,count) : cards;
   }
   function splitEnd(project) {
@@ -230,9 +233,13 @@
     return settings.startAt + (splitCount(project)-1) * settings.interval + settings.slideDuration;
   }
   function setMode(project, mode) {
-    if (['cards','half','trapezoid','quad','highlight'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
+    if (['cards','half','trapezoid','quad','highlight','mystery'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
     project.mode = mode;
     upgrade(project);
+    if (mode === 'mystery') {
+      if (project.cards.length < 5) resizeCards(project, 5);
+      project.duration = Math.max(project.duration, project.mystery.revealAt + 3.5);
+    }
     var count=splitCount(project);
     if (project.cards.length < count) resizeCards(project, count);
     if (count) project.duration = Math.max(project.duration, Math.min(120,splitEnd(project)+1));
@@ -309,8 +316,8 @@
     range(p,'cardWidth',16,3840,'カードの幅',true); range(p,'cardHeight',16,2160,'カードの高さ',true);
     range(p,'dropDuration',0.05,10,'降下時間'); range(p,'flipDuration',0.05,10,'めくり時間');
     ['backColor','borderColor'].forEach(function (key) { if (!/^#[0-9a-f]{6}$/i.test(p[key] || '')) errors.push('カードの色は6桁のカラーコードで指定してください。'); });
-    var count=splitCount(p), cardTiming=!count && p.mode!=='highlight';
-    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
+    var count=splitCount(p), cardTiming=!count && p.mode!=='highlight' && p.mode!=='mystery';
+    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight','mystery'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
     if (p.backgroundMode !== undefined && p.backgroundMode !== 'transparent' && p.backgroundMode !== 'solid') errors.push('背景の種類が正しくありません。');
     if (p.backgroundColor !== undefined && !/^#[0-9a-f]{6}$/i.test(p.backgroundColor)) errors.push('背景の色は6桁のカラーコードで指定してください。');
     if (count) {
@@ -325,6 +332,16 @@
         if (!/^#[0-9a-f]{6}$/i.test(settings.borderColor || '')) errors.push('境界線の色は6桁のカラーコードで指定してください。');
         if (splitEnd(p) > p.duration + 1e-8) errors.push(count+'つの映像が登場し終わるよう、演出の長さを延ばしてください。');
       }
+    }
+    if (p.mode==='mystery') {
+      var m=p.mystery;
+      if (!m || typeof m!=='object') errors.push('アイテム紹介の設定がありません。');
+      else {
+        range(m,'revealAt',1.5,p.duration-0.5,'紹介に切り替える時刻');
+        range(m,'itemIndex',0,4,'紹介カードの番号（内部値）',true);
+        if (typeof m.title!=='string' || m.title.length>80 || typeof m.description!=='string' || m.description.length>240) errors.push('名前は80文字、説明は240文字以内で入力してください。');
+      }
+      if (!Array.isArray(p.cards) || p.cards.length<5) errors.push('紹介には5枚のカードが必要です。');
     }
     if (p.mode==='highlight') {
       var h=p.highlight;
@@ -362,7 +379,9 @@
       if (typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id) || Object.prototype.hasOwnProperty.call(ids, c.id)) errors.push(label + 'IDが空か重複しています。');
       ids[c.id] = true;
       if (typeof c.name !== 'string' || c.name.length > 100) errors.push(label + '名前は100文字以内にしてください。');
-      range(c,'x',-p.width,2*p.width,label+'X位置'); range(c,'y',-p.height,2*p.height,label+'Y位置');
+      if (p.mode!=='mystery') {
+        range(c,'x',-p.width,2*p.width,label+'X位置'); range(c,'y',-p.height,2*p.height,label+'Y位置');
+      }
       range(c,'dropAt',0,cardTiming ? p.duration : 120,label+'登場時刻'); range(c,'flipAt',0,cardTiming ? p.duration : 120,label+'めくる時刻');
       range(c,'mediaOffset',0,86400,label+'素材の開始位置');
       if (c.mediaScale !== undefined) range(c,'mediaScale',10,400,label+'素材の大きさ');

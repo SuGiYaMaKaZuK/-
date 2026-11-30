@@ -80,6 +80,10 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
+  if (project.mode === 'mystery') {
+    const errors = model.validate(project);
+    if (errors.length) throw new Error(errors.join(' / '));
+  }
   const splitCount = model.splitCount(project);
   if (splitCount) {
     if (project.cards.length < splitCount) throw new Error(splitCount+'分割には素材を'+splitCount+'つ用意してください。');
@@ -129,7 +133,7 @@ function validate(project, outputPath) {
   if (typeof outputPath !== 'string' || !path.isAbsolute(outputPath) || path.extname(outputPath).toLowerCase() !== '.mov') throw new Error('書き出し先は絶対パスの .mov ファイルにしてください。');
   activeCards(project).forEach(function (card, index) {
     const label = cardLabel(card, index);
-    if (!splitCount && project.mode !== 'highlight') {
+    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery') {
       number(card.x, label + 'のX位置', -7680, 15360);
       number(card.y, label + 'のY位置', -4320, 8640);
       number(card.dropAt, label + 'の登場時刻', 0, project.duration);
@@ -273,6 +277,12 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
+  if (project.mode === 'mystery') {
+    return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
+      '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
+      '-an','-threads','2','-c:v','prores_ks','-profile:v','4','-pix_fmt','yuva444p10le',
+      '-vendor','apl0','-progress','pipe:1','-nostats',outputPath];
+  }
   if (model.splitCount(project)) return buildSplitArgs(project, outputPath, sources, assets);
   if (project.mode === 'highlight') return buildHighlightArgs(project, outputPath, sources, assets);
   const args = ['-hide_banner', '-y', '-nostdin', '-loglevel', 'warning', '-filter_complex_threads', '1'];
@@ -423,7 +433,7 @@ function buildSplitArgs(project, outputPath, sources, assets) {
 }
 
 function buildHighlightArgs(project, outputPath, sources, assets) {
-  if (!assets || (!assets.videoBorders && !(assets.borderPath && fs.existsSync(assets.borderPath))) || !assets.maskPath || !fs.existsSync(assets.maskPath)) {
+  if (!assets || (!assets.frameStream && !(assets.borderPath && fs.existsSync(assets.borderPath))) || !assets.maskPath || !fs.existsSync(assets.maskPath)) {
     throw failure('HIGHLIGHT_ASSETS_REQUIRED', '縁取りの描画データがありません。書き出し処理から実行してください。');
   }
   number(assets.width, '縁取りの描画幅', 16, 8192, true);
@@ -451,7 +461,7 @@ function buildHighlightArgs(project, outputPath, sources, assets) {
   const borderInput = input++;
   const maskInput = input;
   let borderStream = borderInput + ':v', maskStream = 'highlightMask';
-  if (assets.videoBorders) {
+  if (assets.frameStream) {
     // The extra scanline carries one flag for this frame: keep the source's full
     // alpha (255), or use the selected geometric crop on an opaque source (0).
     args.push('-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', assets.width + 'x' + (assets.height + 1), '-framerate', String(fps), '-i', 'pipe:0');
@@ -462,7 +472,7 @@ function buildHighlightArgs(project, outputPath, sources, assets) {
   } else args.push('-loop', '1', '-framerate', String(fps), '-i', assets.borderPath);
   args.push('-loop', '1', '-framerate', String(fps), '-i', assets.maskPath);
   graph.push('[' + maskInput + ':v]format=rgba,alphaextract[highlightMask]');
-  if (assets.videoBorders) {
+  if (assets.frameStream) {
     graph.push('[highlightMask][subjectMode]blend=all_mode=lighten[activeShapeMask]');
     maskStream = 'activeShapeMask';
   }
@@ -513,7 +523,7 @@ async function writeHighlightAssets(project, directory, source, options) {
       return opaqueBorder;
     }
     if (card.mediaType === 'video') {
-      assets.videoBorders = async function* (signal) {
+      assets.frameStream = async function* (signal) {
         let lastPlane, pixels, transparent;
         const shapeRow = Buffer.alloc(4 * assets.width), subjectRow = Buffer.alloc(shapeRow.length);
         subjectRow[3] = 255;
@@ -546,7 +556,10 @@ async function render(project, options) {
   let assetDirectory;
   try {
     let assets;
-    if (project.mode === 'highlight') {
+    if (project.mode === 'mystery') {
+      const frames = require('./mystery-export');
+      assets = {frameStream: signal => frames(project, sources, options, signal)};
+    } else if (project.mode === 'highlight') {
       assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-highlight-'));
       assets = await writeHighlightAssets(project, assetDirectory, sources[0], options);
     } else if (project.mode === 'half') {
@@ -569,13 +582,13 @@ async function render(project, options) {
     const ffmpegPath = options.ffmpegPath || 'ffmpeg';
     if (options.signal && options.signal.aborted) { reject(cancelled()); return; }
     let process, feedError, encoderError, encoderClosed = false;
-    const feed = assets && assets.videoBorders ? new AbortController() : null;
+    const feed = assets && assets.frameStream ? new AbortController() : null;
     try { process = childProcess.spawn(ffmpegPath, args, { shell: false, windowsHide: true, stdio: [feed ? 'pipe' : 'ignore', 'pipe', 'pipe'] }); } catch (error) { reject(launchFailure(error)); return; }
     let errors = '';
     let progressBuffer = '';
     let aborted = false;
     const abort = function () { aborted = true; if (feed) feed.abort(); process.kill(); };
-    const supplied = feed ? pipeline(Readable.from(assets.videoBorders(feed.signal), { objectMode: false }), process.stdin).catch(function (error) {
+    const supplied = feed ? pipeline(Readable.from(assets.frameStream(feed.signal), { objectMode: false }), process.stdin).catch(function (error) {
       if (!encoderClosed && !aborted && error.code !== 'EPIPE' && error.code !== 'ERR_STREAM_PREMATURE_CLOSE') {
         feedError = error; process.kill();
       }

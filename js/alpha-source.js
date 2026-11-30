@@ -35,11 +35,13 @@ async function* readFrames(options) {
   // Browser seeks display the last presented frame at or before the playhead.
   // Keep pre-seek timestamps until fps has selected that frame, including at EOF.
   if (options.displayFrame && options.offset) filters.push('fps=1000:start_time=0:round=up');
-  filters.push('setpts=PTS-STARTPTS', 'format=rgba', 'alphaextract', 'scale=' + size.width + ':' + size.height + ':flags=area');
+  filters.push('setpts=PTS-STARTPTS', 'format=rgba');
+  if (!options.rgba) filters.push('alphaextract');
+  filters.push('scale=' + size.width + ':' + size.height + ':flags=' + (options.rgba ? 'lanczos' : 'area'));
   if (!single) filters.push('fps=' + fps, 'tpad=stop_mode=clone:stop_duration=' + duration, 'trim=duration=' + duration);
   args.push('-vf', filters.join(','));
   if (single) args.push('-frames:v', '1');
-  args.push('-threads', '1', '-c:v', 'rawvideo', '-pix_fmt', 'gray', '-f', 'rawvideo', 'pipe:1');
+  args.push('-threads', '1', '-c:v', 'rawvideo', '-pix_fmt', options.rgba ? 'rgba' : 'gray', '-f', 'rawvideo', 'pipe:1');
   const child = spawn(options.ffmpegPath, args, { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let details = '', launchError, exited = false;
   child.stderr.on('data', chunk => { details = (details + chunk).slice(-6000); });
@@ -47,7 +49,7 @@ async function* readFrames(options) {
   const done = new Promise(resolve => child.once('close', code => { exited = true; resolve(code); }));
   const stop = () => { if (!exited) child.kill(); };
   if (signal) signal.addEventListener('abort', stop, { once: true });
-  const length = size.width * size.height;
+  const length = size.width * size.height * (options.rgba ? 4 : 1);
   let plane, used = 0, frames = 0;
   try {
     for await (const chunk of child.stdout) {
@@ -64,7 +66,7 @@ async function* readFrames(options) {
     const code = await done;
     if (signal && signal.aborted) throw cancelled();
     if (launchError) throw launchError;
-    if (code !== 0 || used || !frames) throw decodeError('素材の透明度を読み取れませんでした。', details);
+    if (code !== 0 || used || !frames) throw decodeError(options.rgba ? '紹介カードの素材を読み取れませんでした。' : '素材の透明度を読み取れませんでした。', details);
   } finally {
     stop();
     if (signal) signal.removeEventListener('abort', stop);

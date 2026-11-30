@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.20.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.21.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -44,9 +44,10 @@
       { file: 'treasure.png', name: '宝箱' },
       { file: 'quest.png', name: '次の冒険' }
     ];
-    if (mode === 'quad') {
+    if (mode === 'quad' || mode === 'mystery') {
       examples.push({ file:'portal.png', name:'ポータル' });
     }
+    if (mode === 'mystery') examples.push(examples[1]);
     project.cards.forEach(function (card, index) {
       card.name = examples[index].name;
       card.mediaType = 'image';
@@ -284,7 +285,10 @@
       if (project.cards.some(function (card) { return card.mediaPath && path.resolve(card.mediaPath).toLowerCase() === normalized; })) throw new Error('元の素材と同じ場所には書き出せません。別の保存先を選んでください。');
       var ffmpeg = ffmpegPath();
       var renderer = nodeRequire(path.join(root, 'js', 'render.js'));
-      await renderer.render(project, { ffmpegPath: ffmpeg, outputPath: output, onProgress: onProgress, signal: activeController.signal });
+      await renderer.render(project, {
+        ffmpegPath: ffmpeg, outputPath: output, onProgress: onProgress, signal: activeController.signal,
+        createCanvas: function (width,height) { var canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; return canvas; }
+      });
       try {
         await host('importRendered', [output]);
         return { outputPath: output, imported: true };
