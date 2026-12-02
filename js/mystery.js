@@ -1,21 +1,38 @@
 (function (root, factory) {
-  var api = factory();
+  var api = factory(root.CardModel || require('./model'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardMystery = api;
-}(typeof window === 'undefined' ? this : window, function () {
+}(typeof window === 'undefined' ? this : window, function (model) {
   'use strict';
   var font = '"Yu Gothic UI","Meiryo","Noto Sans CJK JP",sans-serif';
   var gemColors = ['#ff9468', '#8cdac3', '#beb0ff', '#68ccff', '#ffd176'];
   function ramp(value) { return Math.max(0, Math.min(1, value)); }
   function smooth(t) { t = ramp(t); return t*t*(3-2*t); }
-  function start(project) { return project.mystery.revealAt - 0.7; }
-  function mediaTime(project, time) { return Math.max(0, time - start(project)); }
+  function ease(t) { t=ramp(t); return t*t*t*(10+t*(6*t-15)); }
+  function start(p,index) { return model.mysteryOpenTimes(p.mystery)[index]; }
+  function mediaTime(p,time,index) { return Math.max(0,time-start(p,index)); }
+  function transitionDuration(p) { return Math.min(.78,p.duration-p.mystery.revealAt); }
   function layout(project) {
-    var w = project.width, h = project.height;
-    var cw = Math.min(w * 0.243, h * 0.335), ch = cw * 1.19;
-    var dx = cw * 1.19, dy = ch * 0.58;
-    return Array.from({length:5}, function (_, i) {
-      return {x:w/2 + (i<2 ? i-0.5 : i-3)*dx, y:h/2 + (i<2 ? -dy : dy), w:cw, h:ch};
+    var w=project.width, h=project.height, cw=Math.min(w*.238,h*.30), ch=cw*1.19;
+    var dx=Math.min((w-cw)/2-w*.052,cw*1.65), dy=Math.min((h-ch)/2-h*.052,ch*1.12);
+    return [[-1,-1],[0,-1],[1,0],[0,1],[-1,1]].map(function(pos) {
+      return {x:w/2+dx*pos[0],y:h/2+dy*pos[1],w:cw,h:ch};
+    });
+  }
+  function pose(p,i,t,box) {
+    var cue=start(p,i), end=Math.min(cue,.84+i*.12), begin=Math.max(0,end-.84);
+    var entry=end===begin ? 1 : ease((t-begin)/(end-begin));
+    var turn=smooth((t-cue)/model.mysteryFlipDuration);
+    var tilt=Math.sin(Math.PI*turn);
+    return {x:box.x, y:box.y+(1-entry)*box.h*.47-tilt*box.h*.045,
+      opacity:entry, scaleX:Math.max(.012,Math.abs(Math.cos(Math.PI*turn))),
+      tilt:tilt, front:turn>=.5};
+  }
+  function hitTest(p,t,point) {
+    if(t>=p.mystery.revealAt) return p.mystery.itemIndex;
+    return layout(p).findIndex(function(box,i) {
+      var at=pose(p,i,t,box);
+      return at.opacity>.05 && Math.abs(point.x-at.x)<=box.w*at.scaleX/2 && Math.abs(point.y-at.y)<=box.h/2;
     });
   }
   function itemBox(p) {
@@ -66,28 +83,31 @@
     var bg=c.createLinearGradient(0,0,w*0.3,h); bg.addColorStop(0,a); bg.addColorStop(1,b);
     c.fillStyle=bg; c.fillRect(0,0,w,h);
   }
-  function drawBoard(c,p,t,images) {
-    var w=p.width,h=p.height, slots=layout(p), cue=p.mystery.revealAt;
-    backdrop(c,w,h,'#14111a','#390e1a');
-    var enter=Math.min(1.5,cue*0.34), wires=smooth((t-enter)/(cue*0.36));
-    c.save(); c.translate(w/2,h/2);
-    var zoom=1+0.14*smooth((t-cue+0.38)/0.62); c.scale(zoom,zoom); c.translate(-w/2,-h/2);
-    [[0,1],[1,4],[4,3],[3,2],[2,0]].forEach(function (edge,i) {
-      var f=smooth(wires*3-i*0.48), a=slots[edge[0]],b=slots[edge[1]];
-      if (!f) return;
-      var bow = i===1 ? a.w*.98 : i===4 ? -a.w*.67 : 0;
-      var cx=(a.x+b.x)/2+bow, cy=(a.y+b.y)/2-(i===1 ? a.h*.22 : 0);
-      var firstX=a.x+(cx-a.x)*f, firstY=a.y+(cy-a.y)*f;
-      var endX=firstX+(cx+(b.x-cx)*f-firstX)*f, endY=firstY+(cy+(b.y-cy)*f-firstY)*f;
-      c.beginPath(); c.moveTo(a.x,a.y); c.quadraticCurveTo(firstX,firstY,endX,endY);
-      c.strokeStyle='#e54553'; c.lineWidth=a.w*.023; c.stroke();
-    });
+  function drawArrows(c,slots,t,window) {
+    c.lineCap='round'; c.lineJoin='round'; c.strokeStyle='#e54553';
+    for (var i=0;i<slots.length-1;i++) {
+      var f=ease((t/window-i*.16)/.48);
+      if (!f) continue;
+      var a=slots[i], b=slots[i+1], dx=b.x-a.x, dy=b.y-a.y, length=Math.hypot(dx,dy);
+      var ux=dx/length, uy=dy/length;
+      var edge=Math.min(a.w/(2*Math.abs(ux)),a.h/(2*Math.abs(uy)))+a.w*.055;
+      var travel=Math.max(0,length-2*edge), x=a.x+ux*edge, y=a.y+uy*edge;
+      var head=Math.min(a.w*.10,travel*.34)*smooth(f/.35);
+      c.save(); c.translate(x,y); c.rotate(Math.atan2(dy,dx)); c.lineWidth=a.w*.024;
+      var tip=travel*f;
+      path(c,[[0,0],[tip,0]],false); c.stroke();
+      path(c,[[tip-head,-head*.55],[tip,0],[tip-head,head*.55]],false); c.stroke(); c.restore();
+    }
+  }
+  function drawBoard(c,p,t,images,slots,movingItem) {
+    backdrop(c,p.width,p.height,'#14111a','#390e1a');
+    c.save();
+    drawArrows(c,slots,t,Math.min(p.mystery.revealAt,2.6));
     slots.forEach(function (box,i) {
-      var rise=smooth((t/enter-i*0.105)/0.58);
-      if (!rise) return;
-      var flip=smooth((t-start(p))/0.52), cw=box.w,ch=box.h;
-      c.save(); c.globalAlpha=rise; c.translate(box.x,box.y+(1-rise)*h*0.53);
-      c.scale(Math.max(0.009,Math.abs(Math.cos(Math.PI*flip))),1);
+      var at=pose(p,i,t,box), cw=box.w,ch=box.h;
+      if (!at.opacity) return;
+      c.save(); c.globalAlpha*=at.opacity; c.translate(at.x,at.y);
+      c.transform(at.scaleX,-at.tilt*.058,0,1,0,0);
       var panel=c.createLinearGradient(-cw/2,-ch/2,cw/2,ch/2);
       panel.addColorStop(0,'#30303a'); panel.addColorStop(1,'#111018');
       c.fillStyle=panel; c.fillRect(-cw/2,-ch/2,cw,ch);
@@ -95,13 +115,13 @@
       c.strokeStyle='#615760'; c.lineWidth=cw*0.006; c.strokeRect(-cw*0.47,-ch*0.47,cw*0.94,ch*0.94);
       c.textAlign='center'; c.textBaseline='middle';
       c.fillStyle='#d0c9c7'; c.font='600 '+cw*.063+'px '+font; c.fillText('FILE  /  0'+(i+1),0,-ch*.39);
-      if (flip < 0.5) {
+      if (!at.front) {
         c.fillStyle='#f6f0e3'; c.font='bold '+ch*0.5+'px Georgia,serif'; c.fillText('?',0,ch*.013);
-      } else {
+      } else if (!movingItem || i!==p.mystery.itemIndex) {
         c.save(); c.beginPath(); c.rect(-cw*.45,-ch*.31,cw*.9,ch*.64); c.clip();
         media(c,images[i],p.cards[i],0,0,cw*.85,ch*.6,i); c.restore();
       }
-      c.fillStyle=i===p.mystery.itemIndex && flip>0.5?'#ffe1a0':'#d7ab5b';
+      c.fillStyle=i===p.mystery.itemIndex && at.front?'#ffe1a0':'#d7ab5b';
       c.fillRect(-cw*.46,ch*.345,cw*.92,ch*.1); c.fillStyle='#211a1c';
       c.font='bold '+cw*.067+'px '+font; c.fillText('RELIC   0'+(i+1),0,ch*.397);
       c.restore();
@@ -127,17 +147,24 @@
     c.fillStyle=color; c.textBaseline='top'; c.textAlign='left';
     list.forEach(function (line,i) {c.fillText(line,x,y+i*size*1.3,width);});
   }
-  function drawItem(c,p,age,images) {
-    var w=p.width,h=p.height, tall=w<h, box=itemBox(p), i=p.mystery.itemIndex;
+  function drawItem(c,p,age,images,from,mix) {
+    var w=p.width,h=p.height,tall=w<h,box=itemBox(p),i=p.mystery.itemIndex;
+    c.save(); c.globalAlpha*=mix;
     backdrop(c,w,h,'#201628','#44245e');
     var halo=c.createRadialGradient(box.x,box.y,0,box.x,box.y,box.size*.75);
     halo.addColorStop(0,'rgba(176,123,226,.37)'); halo.addColorStop(1,'rgba(126,84,178,0)');
-    c.fillStyle=halo; c.fillRect(0,0,w,h);
-    c.save(); c.translate(box.x,box.y); c.beginPath(); c.rect(-box.size*.53,-box.size*.55,box.size*1.06,box.size*1.1); c.clip();
-    c.translate(0,Math.sin(age*1.8)*box.size*.019); c.rotate(-.13+.14*Math.sin(age*1.6));
-    c.scale(Math.cos(age*2.35),1); media(c,images[i],p.cards[i],0,0,box.size*.9,box.size*.9,i); c.restore();
+    c.fillStyle=halo; c.fillRect(0,0,w,h); c.restore();
+    // Carry the same front face from its slot to the showcase, including the video's clock.
+    var move=function(a,b){return a+(b-a)*mix;};
+    var phase=age-.55*(1-Math.exp(-age/.55));
+    c.save(); c.translate(move(from.x,box.x),move(from.y,box.y));
+    var clipW=move(from.w*.90,box.size*1.06),clipH=move(from.h*.64,box.size*1.1);
+    c.beginPath(); c.rect(-clipW/2,move(-from.h*.31,-clipH/2),clipW,clipH); c.clip();
+    c.translate(0,Math.sin(phase*1.5)*box.size*.014*mix); c.rotate(.13*Math.sin(phase*1.2)*mix);
+    c.scale(Math.cos(phase*1.72),1);
+    media(c,images[i],p.cards[i],0,0,move(from.w*.85,box.size*.9),move(from.h*.6,box.size*.9),i); c.restore();
     var x=w*(tall?.1:.53), y=h*(tall?.59:.33), tw=w*(tall?.8:.42), unit=Math.min(w,h);
-    c.save(); c.globalAlpha=smooth((age+.04)/.36);
+    c.save(); c.globalAlpha*=mix*smooth(age/.55);
     c.fillStyle='#ddb97e'; c.fillRect(x,y,unit*.069,unit*.006);
     c.textBaseline='bottom'; c.font='600 '+unit*.022+'px '+font; c.fillText('RELIC   /   0'+(i+1),x,y-unit*.021);
     textBlock(c,p.mystery.title,x,y+unit*.035,tw,h*(tall?.115:.185),unit*.083,'bold','#fff6e7');
@@ -145,11 +172,11 @@
     textBlock(c,p.mystery.description,x,y+h*(tall?.15:.247),tw,h*(tall?.21:.29),unit*.035,'normal','#e4d7ee'); c.restore();
   }
   function draw(c,project,t,images) {
-    var age=t-project.mystery.revealAt, mix=smooth(age/.32);
+    var age=t-project.mystery.revealAt, mix=ease(age/transitionDuration(project)), slots=layout(project);
     c.save();
-    if (mix<1) drawBoard(c,project,t,images);
-    if (mix>0) {c.globalAlpha*=mix; drawItem(c,project,age,images);}
+    if (mix<1) drawBoard(c,project,t,images,slots,age>0);
+    if (age>0) drawItem(c,project,age,images,slots[project.mystery.itemIndex],mix);
     c.restore();
   }
-  return {draw:draw, layout:layout, itemBox:itemBox, start:start, mediaTime:mediaTime};
+  return {draw:draw, layout:layout, pose:pose, hitTest:hitTest, itemBox:itemBox, start:start, mediaTime:mediaTime, transitionDuration:transitionDuration};
 }));

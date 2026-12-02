@@ -23,11 +23,41 @@ test('mystery board and showcase stay in frame for portrait and landscape', () =
     Object.assign(p,{width,height});
     const slots=scene.layout(p);
     assert.equal(slots[0].y,slots[1].y); assert.ok(slots[0].y<slots[2].y);
-    assert.ok(slots[2].x<slots[3].x && slots[3].x<slots[4].x);
+    assert.equal(slots[3].y,slots[4].y); assert.ok(slots[2].y<slots[3].y);
+    assert.equal(slots[0].x,slots[4].x); assert.equal(slots[1].x,slots[3].x);
+    assert.ok(slots[0].x<slots[1].x && slots[1].x<slots[2].x);
     for (const b of slots) assert.ok(b.x-b.w/2>=0 && b.x+b.w/2<=width && b.y-b.h/2>=0 && b.y+b.h/2<=height);
-    assert.equal(scene.mediaTime(p,0),0); assert.ok(scene.mediaTime(p,p.mystery.revealAt+1)>1.6);
+    assert.equal(scene.mediaTime(p,0,4),0); assert.ok(scene.mediaTime(p,p.mystery.revealAt+1,4)>1.6);
     assert.deepEqual(model.validate(p),[]);
     const args=renderer.buildArgs(p,'/tmp/mystery-test.mov');
     for (const v of ['rawvideo','rgba',width+'x'+height,'prores_ks']) assert.ok(args.includes(v));
+  }
+});
+
+test('legacy simultaneous opens preserve the original clock and frame rate', () => {
+  const p=model.createProject('mystery');
+  delete p.mystery.openAt; p.mystery.revealAt=3.2; p.fps=24;
+  assert.equal(scene.start(p,4),2.5); // A stored preset thumbnail can draw before upgrade.
+  assert.deepEqual(model.validate(p),[]);
+  model.upgrade(p);
+  assert.deepEqual(p.mystery.openAt,[2.5,2.5,2.5,2.5,2.5]); assert.equal(p.fps,24);
+  p.mystery.revealAt=6; model.upgrade(p);
+  assert.equal(scene.start(p,3),2.5);
+});
+test('cards open in any order, even together or at zero, with independent video clocks', () => {
+  const p=model.createProject('mystery');
+  assert.equal(p.fps,60); p.mystery.openAt=[4,1.25,0,1.25,2.5];
+  assert.deepEqual(model.validate(p),[]);
+  const slots=scene.layout(p);
+  function faces(time) {return slots.map((box,i)=>scene.pose(p,i,time,box).front);}
+  assert.deepEqual(faces(.7),[false,false,true,false,false]);
+  assert.deepEqual(faces(2),[false,true,true,true,false]);
+  assert.deepEqual(faces(3.2),[false,true,true,true,true]);
+  assert.equal(scene.pose(p,2,0,slots[2]).opacity,1);
+  assert.equal(scene.mediaTime(p,2.25,1),1);
+  assert.equal(scene.mediaTime(p,2.25,4),0);
+  assert.equal(scene.hitTest(p,1.9,slots[3]),3);
+  for (const bad of [[1,2],null,[1,2,3,4,NaN],[1,2,-1,4,5],[0,1,2,3,7.5]]) {
+    assert.ok(model.validate({...p,mystery:{...p.mystery,openAt:bad}}).length);
   }
 });

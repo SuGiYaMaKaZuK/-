@@ -28,18 +28,16 @@ module.exports = async function* mysteryFrames(project, sources, options, signal
     for (let frame=0; frame<count; frame++) {
       if (signal.aborted) throw Object.assign(new Error('書き出しを中止しました。'),{code:'CANCELLED'});
       const time = frame/project.fps;
-      if (time>=scene.start(project)) {
-        for (let i=0; i<readers.length; i++) {
-          const reader = readers[i];
-          if (!reader || (reader.still && images[i])) continue;
-          if (i!==project.mystery.itemIndex && time>project.mystery.revealAt+.32) {
-            await reader.frames.return(); readers[i]=null; continue;
-          }
-          const next = await reader.frames.next();
-          if (next.done) continue;
-          reader.pixels.data.set(next.value); reader.targetCtx.putImageData(reader.pixels,0,0);
-          images[i]=reader.target;
+      for (let i=0; i<readers.length; i++) {
+        const reader = readers[i];
+        if (!reader || time<scene.start(project,i) || (reader.still && images[i])) continue;
+        if (i!==project.mystery.itemIndex && time>=project.mystery.revealAt+scene.transitionDuration(project)) {
+          await reader.frames.return(); readers[i]=null; continue;
         }
+        const next = await reader.frames.next();
+        if (next.done) continue;
+        reader.pixels.data.set(next.value); reader.targetCtx.putImageData(reader.pixels,0,0);
+        images[i]=reader.target;
       }
       scene.draw(ctx,project,time,images);
       const rgba = ctx.getImageData(0,0,project.width,project.height).data;
