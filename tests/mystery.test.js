@@ -9,10 +9,10 @@ test('five mystery slots and an editable showcase survive library round trips', 
   const p=library.baseProject('mystery');
   assert.equal(model.activeCards(p).length,5);
   assert.deepEqual(model.validate(p),[]);
-  p.mystery.itemIndex=4; p.mystery.title='流星'; p.mystery.description='1行目\n2行目';
+  p.mystery.itemIndex=4; p.mystery.intros[4].title='流星'; p.mystery.intros[4].description='1行目\n2行目';
   assert.deepEqual(model.upgrade(JSON.parse(JSON.stringify(p))).mystery,p.mystery);
   assert.deepEqual(model.validate(model.createProject('cards')),[]);
-  for (const settings of [{itemIndex:5},{itemIndex:.5},{revealAt:1.4},{revealAt:p.duration},{description:42},{title:'x'.repeat(81)}]) {
+  for (const settings of [{itemIndex:5},{itemIndex:.5},{revealAt:1.4},{revealAt:p.duration},{intros:[]},{intros:Array(5).fill({title:'x'.repeat(81),description:''})},{intros:Array(5).fill({title:'',description:42})}]) {
     assert.ok(model.validate({...p,mystery:{...p.mystery,...settings}}).length);
   }
   assert.ok(model.validate({...p,cards:p.cards.slice(0,4)}).length);
@@ -90,4 +90,16 @@ test('all card proportions fit the board and preserve clear arrow gaps', () => {
   }
   delete p.mystery.ratio;model.upgrade(p);assert.equal(p.mystery.ratio,'5:7');
   p.mystery.ratio='?';assert.ok(model.validate(p).length);
+});
+
+test('legacy showcase text migrates once to its chosen card; empty intros remain independent', () => {
+  const p=model.createProject('mystery'),m=p.mystery;
+  delete m.intros;Object.assign(m,{itemIndex:1,title:'月',description:'古い紹介文'});
+  assert.deepEqual(model.validate(p),[]); model.upgrade(p);
+  assert.deepEqual(m.intros[1],{title:'月',description:'古い紹介文'});
+  m.intros[4].description='雪';m.itemIndex=4;
+  m.intros[1].description='';
+  model.upgrade(p);assert.equal(m.intros[4].description,'雪');
+  assert.ok(m.intros.slice(0,4).every(value=>value.description===''));
+  assert.equal(m.title,undefined);assert.deepEqual(model.validate(p),[]);
 });

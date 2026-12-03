@@ -194,9 +194,10 @@
     c.save(); c.globalAlpha*=mix*smooth(age/.55);
     c.fillStyle='#ddb97e'; c.fillRect(x,y,unit*.069,unit*.006);
     c.textBaseline='bottom'; c.font='600 '+unit*.022+'px '+font; c.fillText('RELIC   /   0'+(i+1),x,y-unit*.021);
-    textBlock(c,p.mystery.title,x,y+unit*.035,tw,h*(tall?.115:.185),unit*.083,'bold','#fff6e7');
+    var intro=p.mystery.intros ? p.mystery.intros[i] : p.mystery;
+    textBlock(c,intro.title,x,y+unit*.035,tw,h*(tall?.115:.185),unit*.083,'bold','#fff6e7');
     c.globalAlpha*=smooth((age-.23)/.38);
-    textBlock(c,p.mystery.description,x,y+h*(tall?.15:.247),tw,h*(tall?.21:.29),unit*.035,'normal','#e4d7ee'); c.restore();
+    textBlock(c,intro.description,x,y+h*(tall?.15:.247),tw,h*(tall?.21:.29),unit*.035,'normal','#e4d7ee'); c.restore();
   }
   function draw(c,project,t,images) {
     var age=t-project.mystery.revealAt, mix=ease(age/transitionDuration(project)), slots=layout(project);

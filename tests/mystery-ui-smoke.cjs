@@ -20,6 +20,11 @@ const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
     assert.equal(await ui('[data-select]').count(),5);
     await ui('[aria-controls="pane-settings"]').click();
     await ui('[data-mystery=ratio]').selectOption('2:3');
+    for(let i=0;i<4;i++){
+      await ui('[data-mystery=itemIndex]').selectOption(String(i));
+      await ui('[data-mystery=title]').fill('素材'+(i+1));
+      await ui('[data-mystery=description]').fill('カード'+(i+1)+'の説明');
+    }
     await ui('[data-mystery=itemIndex]').selectOption('4');
     await ui('[data-mystery=title]').fill('風の石');
     await ui('[data-mystery=description]').fill('昨日の風を\n閉じ込めた石。');
@@ -47,8 +52,14 @@ const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
     await ui('#save-dialog [type=submit]').click();
     await ui('[data-open-preset]').first().click();
     const saved=(await state()).mystery;
-    assert.equal(saved.ratio,'2:3'); assert.equal(saved.title,'風の石'); assert.equal(saved.itemIndex,4);
-    assert.equal(saved.description,'昨日の風を\n閉じ込めた石。'); assert.equal(saved.revealAt,14.55);assert.deepEqual(saved.openAt,[2.5,13.85,4.75,3.25,2.5]);
+    assert.equal(saved.ratio,'2:3'); assert.equal(saved.intros[4].title,'風の石'); assert.equal(saved.itemIndex,4);
+    assert.equal(saved.intros[4].description,'昨日の風を\n閉じ込めた石。'); assert.equal(saved.revealAt,14.55);assert.deepEqual(saved.openAt,[2.5,13.85,4.75,3.25,2.5]);
+    await ui('[aria-controls="pane-settings"]').click();
+    for(let i=0;i<5;i++){
+      await ui('[data-mystery=itemIndex]').selectOption(String(i));
+      assert.equal(await ui('#mystery-intro-label').textContent(),(i+1)+'枚目の紹介文');
+      assert.equal(await ui('[data-mystery=description]').inputValue(),i===4?'昨日の風を\n閉じ込めた石。':'カード'+(i+1)+'の説明');
+    }
     await ui('[aria-controls="pane-media"]').click();
     await ui('[data-media]').last().click();
     await ui('#media-input').setInputFiles(path.join(root,'examples/media/boss.png'));

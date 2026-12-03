@@ -22,8 +22,17 @@ const ffmpeg = args => execFileSync('ffmpeg',['-hide_banner','-loglevel','error'
     const p=model.createProject('mystery');
     Object.assign(p,{width:320,height:180,duration:7.5});
     Object.assign(p.mystery,{openAt:[2.5,4.15,3.4,4.8,5.5],revealAt:6.5,itemIndex:1});
+    p.mystery.intros.forEach((intro,i)=>Object.assign(intro,{title:'Item '+(i+1),description:'Notes '+(i+1)}));
     for (const i of [0,1]) Object.assign(p.cards[i],{mediaType:'video',mediaPath:source});
-    await renderer.render(p,{createCanvas,outputPath:output});
+    const drawn=new Set();
+    function traceCanvas(w,h) {
+      const canvas=createCanvas(w,h),ctx=canvas.getContext('2d'),original=ctx.fillText;
+      ctx.fillText=function(value,...args){drawn.add(value);return original.call(this,value,...args);};
+      return canvas;
+    }
+    await renderer.render(p,{createCanvas:traceCanvas,outputPath:output});
+    assert.deepEqual([...drawn].filter(s=>s.startsWith('Notes ')),['Notes 2']);
+    assert.deepEqual([...drawn].filter(s=>s.startsWith('Item ')),['Item 2']);
     const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',output])).streams[0];
     assert.equal(info.profile,'4444'); assert.equal(info.avg_frame_rate,'60/1'); assert.equal(+info.nb_frames,450);
     const slots=scene.layout(p);

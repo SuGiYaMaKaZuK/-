@@ -223,7 +223,11 @@
         input.value=Number((settings.openAt[Number(input.dataset.openSlot)]-Model.mysteryArrowsEnd).toFixed(6));
         input.max=120-.5-Model.mysteryFlipDuration-Model.mysteryArrowsEnd;
       });
-      document.querySelectorAll('[data-mystery]').forEach(function(input){input.value=settings[input.dataset.mystery];});
+      document.querySelectorAll('[data-mystery]').forEach(function(input){
+        var key=input.dataset.mystery;
+        if (key!=='description' && key!=='title') input.value=settings[key];
+      });
+      syncIntroText();
       var revealInput=document.querySelector('[data-mystery="revealAt"]');
       revealInput.min=Number(Model.firstShowcaseTime(settings).toFixed(6));
       revealInput.max=119.5;
@@ -259,10 +263,16 @@
     if (e.target.value==='') {e.target.value=Number((project.mystery.openAt[index]-Model.mysteryArrowsEnd).toFixed(6));return;}
     setOpening(index,Model.mysteryArrowsEnd+Number(e.target.value));
   });
+  function syncIntroText(){
+    var settings=project.mystery,intro=settings.intros[settings.itemIndex];
+    $('mystery-intro-label').textContent=(settings.itemIndex+1)+'枚目の紹介文';
+    document.querySelector('[data-mystery="title"]').value=intro.title;
+    document.querySelector('[data-mystery="description"]').value=intro.description;
+  }
   $('mystery-settings').addEventListener('input',function(e){
     var input=e.target,key=input.dataset.mystery;
     if (renderBusy || !isMystery() || (key!=='title' && key!=='description')) return;
-    project.mystery[key]=input.value; edited(); draw();
+    project.mystery.intros[project.mystery.itemIndex][key]=input.value; edited(); draw();
   });
   $('mystery-settings').addEventListener('change',function(e){
     var input=e.target,key=input.dataset.mystery;
@@ -275,7 +285,7 @@
     if (key!=='itemIndex' && key!=='revealAt') return;
     var value=input.value==='' ? project.mystery[key] : Number(input.value);
     if (!Number.isFinite(value)) value=project.mystery[key];
-    if (key==='itemIndex') {project.mystery.itemIndex=Math.round(Math.max(0,Math.min(4,value)));edited();draw();return;}
+    if (key==='itemIndex') {project.mystery.itemIndex=Math.round(Math.max(0,Math.min(4,value)));syncIntroText();edited();draw();return;}
     var min=Number(Model.firstShowcaseTime(project.mystery).toFixed(6));
     project.mystery.revealAt=Math.min(119.5,Math.max(value,min));
     project.duration=Math.max(project.duration,project.mystery.revealAt+.5);
