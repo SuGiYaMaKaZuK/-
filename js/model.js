@@ -6,6 +6,7 @@
   'use strict';
   var serial = 0;
   var mysteryFlipDuration = 0.7;
+  var mysteryArrowsEnd = 2.5;
   function mysteryOpenTimes(settings) {
     // v0.21 opened all five cards together, 0.7 s before the showcase.
     return settings.openAt === undefined ? Array(5).fill(settings.revealAt - mysteryFlipDuration) : settings.openAt;
@@ -42,10 +43,20 @@
     if (project.backgroundColor === undefined) project.backgroundColor = '#10131c';
     if (project.trapezoid === undefined) project.trapezoid = { angle: 8, borderWidth: 4, borderColor: '#ffffff', slideDuration: 0.8, interval: 0.25, startAt: 0 };
     if (project.mode === 'mystery' && project.mystery === undefined) {
-      project.mystery = {revealAt:7.5, openAt:[1.2,2.4,3.6,4.8,6], itemIndex:2, title:'星鉄のメイス', description:'星鉄を鍛えて作ったメイス。\n銀色の穂先に、淡い星明かりを宿す。'};
+      project.mystery = {revealAt:7.5, openAt:[2.5,3.5,4.5,5.5,6.5], itemIndex:2, title:'星鉄のメイス', description:'星鉄を鍛えて作ったメイス。\n銀色の穂先に、淡い星明かりを宿す。'};
     }
     if (project.mode === 'mystery' && project.mystery && typeof project.mystery === 'object' && project.mystery.openAt === undefined) {
       project.mystery.openAt = mysteryOpenTimes(project.mystery);
+    }
+    // Earlier presets stored absolute cues, some during the arrow animation.
+    if (project.mode === 'mystery' && project.mystery && Array.isArray(project.mystery.openAt)) {
+      var m=project.mystery;
+      if (m.openAt.length===5 && m.openAt.every(function(t){return Number.isFinite(t) && t>=0;}) &&
+          m.openAt.some(function(t){return t<mysteryArrowsEnd;})) {
+        m.openAt=m.openAt.map(function(t){return Math.max(t,mysteryArrowsEnd);});
+        m.revealAt=Math.max(m.revealAt,firstShowcaseTime(m));
+        project.duration=Math.max(project.duration,m.revealAt+.5);
+      }
     }
     if (project.mode === 'quad' && project.quad === undefined) project.quad = { layout:'columns', angle:0, borderWidth:4, borderColor:'#ffffff', slideDuration:0.8, interval:0.25, startAt:0 };
     if (project.mode === 'half' && project.half === undefined) {
@@ -351,7 +362,7 @@
         range(m,'revealAt',1.5,p.duration-0.5,'紹介に切り替える時刻');
         var times = mysteryOpenTimes(m);
         if (!Array.isArray(times) || times.length!==5 || !Array.from(times).every(function(time) {
-          return Number.isFinite(time) && time>=0 && time+mysteryFlipDuration<=m.revealAt+1e-8;
+          return Number.isFinite(time) && time>=mysteryArrowsEnd && time+mysteryFlipDuration<=m.revealAt+1e-8;
         })) errors.push('5枚の開く時刻を、めくり終わってから紹介に切り替わるように指定してください。');
         range(m,'itemIndex',0,4,'紹介カードの番号（内部値）',true);
         if (typeof m.title!=='string' || m.title.length>80 || typeof m.description!=='string' || m.description.length>240) errors.push('名前は80文字、説明は240文字以内で入力してください。');
@@ -409,5 +420,5 @@
     });
     return errors;
   }
-  return { mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
+  return { mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
 }));

@@ -46,18 +46,31 @@ test('legacy simultaneous opens preserve the original clock and frame rate', () 
 });
 test('cards open in any order, even together or at zero, with independent video clocks', () => {
   const p=model.createProject('mystery');
-  assert.equal(p.fps,60); p.mystery.openAt=[4,1.25,0,1.25,2.5];
+  assert.equal(p.fps,60); p.mystery.openAt=[6.5,3.75,2.5,3.75,5];
   assert.deepEqual(model.validate(p),[]);
   const slots=scene.layout(p);
   function faces(time) {return slots.map((box,i)=>scene.pose(p,i,time,box).front);}
-  assert.deepEqual(faces(.7),[false,false,true,false,false]);
-  assert.deepEqual(faces(2),[false,true,true,true,false]);
-  assert.deepEqual(faces(3.2),[false,true,true,true,true]);
-  assert.equal(scene.pose(p,2,0,slots[2]).opacity,1);
-  assert.equal(scene.mediaTime(p,2.25,1),1);
-  assert.equal(scene.mediaTime(p,2.25,4),0);
-  assert.equal(scene.hitTest(p,1.9,slots[3]),3);
+  assert.deepEqual(faces(3.2),[false,false,true,false,false]);
+  assert.deepEqual(faces(4.5),[false,true,true,true,false]);
+  assert.deepEqual(faces(5.7),[false,true,true,true,true]);
+  assert.equal(scene.pose(p,2,2.5,slots[2]).scaleX,1);
+  assert.equal(scene.mediaTime(p,4.75,1),1);
+  assert.equal(scene.mediaTime(p,4.75,4),0);
+  assert.equal(scene.hitTest(p,4.4,slots[3]),3);
   for (const bad of [[1,2],null,[1,2,3,4,NaN],[1,2,-1,4,5],[0,1,2,3,7.5]]) {
     assert.ok(model.validate({...p,mystery:{...p.mystery,openAt:bad}}).length);
   }
+});
+
+test('the fourth arrow completes before any turn, even for early legacy cues', () => {
+  const p=model.createProject('mystery');
+  p.mystery.openAt=[0,1,2,3,4]; model.upgrade(p);
+  assert.deepEqual(p.mystery.openAt,[2.5,2.5,2.5,3,4]);
+  for (const time of [1.5,2.48,2.5]) {
+    scene.layout(p).forEach((box,i)=>{
+      const at=scene.pose(p,i,time,box);
+      assert.equal(at.front,false);assert.equal(at.scaleX,1);assert.equal(scene.mediaTime(p,time,i),0);
+    });
+  }
+  assert.ok(scene.pose(p,0,2.6,scene.layout(p)[0]).scaleX<1);
 });

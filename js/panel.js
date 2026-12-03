@@ -220,8 +220,8 @@
     if (isMystery()) {
       var settings=project.mystery;
       document.querySelectorAll('[data-open-slot]').forEach(function(input){
-        input.value=Number(settings.openAt[Number(input.dataset.openSlot)].toFixed(6));
-        input.max=120-.5-Model.mysteryFlipDuration;
+        input.value=Number((settings.openAt[Number(input.dataset.openSlot)]-Model.mysteryArrowsEnd).toFixed(6));
+        input.max=120-.5-Model.mysteryFlipDuration-Model.mysteryArrowsEnd;
       });
       document.querySelectorAll('[data-mystery]').forEach(function(input){input.value=settings[input.dataset.mystery];});
       var revealInput=document.querySelector('[data-mystery="revealAt"]');
@@ -244,20 +244,20 @@
   function setOpening(index,seconds) {
     if (!Number.isFinite(seconds)) return;
     var m=project.mystery, before=m.revealAt, length=project.duration;
-    var opening=Math.max(0,Math.min(120-.5-Model.mysteryFlipDuration,seconds));
+    var opening=Math.max(Model.mysteryArrowsEnd,Math.min(120-.5-Model.mysteryFlipDuration,seconds));
     m.openAt[index]=Math.round(opening*100)/100;
     m.revealAt=Math.max(m.revealAt,Number(Model.firstShowcaseTime(m).toFixed(6)));
     project.duration=Math.max(length,m.revealAt+.5);
     edited(); syncSettings();
-    var note=(index+1)+'枚目は'+m.openAt[index]+'秒で開きます。';
+    var note=(seconds<Model.mysteryArrowsEnd?'矢印がそろう時刻に合わせました。':'')+(index+1)+'枚目は'+m.openAt[index]+'秒で開きます。';
     if (m.revealAt>before) note+='紹介開始を'+m.revealAt+'秒に合わせました。';
     status(note);
   }
   $('mystery-cues').addEventListener('change',function(e){
     if (renderBusy || !isMystery() || e.target.dataset.openSlot===undefined) return;
     var index=Number(e.target.dataset.openSlot);
-    if (e.target.value==='') {e.target.value=project.mystery.openAt[index];return;}
-    setOpening(index,Number(e.target.value));
+    if (e.target.value==='') {e.target.value=Number((project.mystery.openAt[index]-Model.mysteryArrowsEnd).toFixed(6));return;}
+    setOpening(index,Model.mysteryArrowsEnd+Number(e.target.value));
   });
   $('mystery-settings').addEventListener('input',function(e){
     var input=e.target,key=input.dataset.mystery;

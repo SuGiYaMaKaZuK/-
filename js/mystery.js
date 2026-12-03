@@ -9,7 +9,7 @@
   function ramp(value) { return Math.max(0, Math.min(1, value)); }
   function smooth(t) { t = ramp(t); return t*t*(3-2*t); }
   function ease(t) { t=ramp(t); return t*t*t*(10+t*(6*t-15)); }
-  function start(p,index) { return model.mysteryOpenTimes(p.mystery)[index]; }
+  function start(p,index) { return Math.max(model.mysteryArrowsEnd,model.mysteryOpenTimes(p.mystery)[index]); }
   function mediaTime(p,time,index) { return Math.max(0,time-start(p,index)); }
   function transitionDuration(p) { return Math.min(.78,p.duration-p.mystery.revealAt); }
   function layout(project) {
@@ -83,10 +83,10 @@
     var bg=c.createLinearGradient(0,0,w*0.3,h); bg.addColorStop(0,a); bg.addColorStop(1,b);
     c.fillStyle=bg; c.fillRect(0,0,w,h);
   }
-  function drawArrows(c,slots,t,window) {
+  function drawArrows(c,slots,t) {
     c.lineCap='round'; c.lineJoin='round'; c.strokeStyle='#e54553';
     for (var i=0;i<slots.length-1;i++) {
-      var f=ease((t/window-i*.16)/.48);
+      var f=ease((t/model.mysteryArrowsEnd-i/6)*2);
       if (!f) continue;
       var a=slots[i], b=slots[i+1], dx=b.x-a.x, dy=b.y-a.y, length=Math.hypot(dx,dy);
       var ux=dx/length, uy=dy/length;
@@ -102,7 +102,7 @@
   function drawBoard(c,p,t,images,slots,movingItem) {
     backdrop(c,p.width,p.height,'#14111a','#390e1a');
     c.save();
-    drawArrows(c,slots,t,Math.min(p.mystery.revealAt,2.6));
+    drawArrows(c,slots,t);
     slots.forEach(function (box,i) {
       var at=pose(p,i,t,box), cw=box.w,ch=box.h;
       if (!at.opacity) return;
