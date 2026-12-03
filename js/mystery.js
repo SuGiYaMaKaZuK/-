@@ -20,8 +20,9 @@
       return {x:w/2+dx*pos[0],y:h/2+dy*pos[1],w:cw,h:ch};
     });
   }
+  function landingTime(index) { return .84+index*.12; }
   function pose(p,i,t,box) {
-    var cue=start(p,i), end=Math.min(cue,.84+i*.12), begin=Math.max(0,end-.84);
+    var cue=start(p,i), end=Math.min(cue,landingTime(i)), begin=Math.max(0,end-.84);
     var entry=end===begin ? 1 : ease((t-begin)/(end-begin));
     var turn=smooth((t-cue)/model.mysteryFlipDuration);
     var tilt=Math.sin(Math.PI*turn);
@@ -85,9 +86,12 @@
     c.fillStyle=bg; c.fillRect(0,0,w,h);
   }
   function drawArrows(c,slots,t) {
+    var startAt=landingTime(slots.length-1)+.10;
+    if (t<=startAt) return;
+    var progress=ramp((t-startAt)/(model.mysteryArrowsEnd-startAt));
     c.lineCap='round'; c.lineJoin='round'; c.strokeStyle='#e54553';
     for (var i=0;i<slots.length-1;i++) {
-      var f=ease((t/model.mysteryArrowsEnd-i/6)*2);
+      var f=ease((progress-i/6)*2);
       if (!f) continue;
       var a=slots[i], b=slots[i+1], dx=b.x-a.x, dy=b.y-a.y, length=Math.hypot(dx,dy);
       var ux=dx/length, uy=dy/length;

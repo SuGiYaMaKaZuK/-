@@ -27,6 +27,25 @@ const ffmpeg = args => execFileSync('ffmpeg',['-hide_banner','-loglevel','error'
     const info=JSON.parse(execFileSync('ffprobe',['-v','error','-show_streams','-of','json',output])).streams[0];
     assert.equal(info.profile,'4444'); assert.equal(info.avg_frame_rate,'60/1'); assert.equal(+info.nb_frames,450);
     const slots=scene.layout(p);
+    // Inspect the empty strip between cards 1 and 2 in every encoded intro frame.
+    const left=Math.ceil(slots[0].x+slots[0].w/2)+1;
+    const right=Math.floor(slots[1].x-slots[1].w/2)-1;
+    const stripWidth=(right-left)&~1;
+    const stripHeight=12, bytes=stripWidth*stripHeight*3;
+    const strips=ffmpeg(['-i',output,'-frames:v','160','-vf',
+      'crop='+stripWidth+':'+stripHeight+':'+left+':'+Math.floor(slots[0].y-stripHeight/2),
+      '-pix_fmt','rgb24','-f','rawvideo','pipe:1']);
+    function redPixels(frame) {
+      let count=0;
+      for(let pos=frame*bytes;pos<(frame+1)*bytes;pos+=3) {
+        if(strips[pos]>105 && strips[pos]>strips[pos+1]*1.8 && strips[pos]>strips[pos+2]*1.6) count++;
+      }
+      return count;
+    }
+    assert.equal(strips.length,160*bytes);
+    for(let frame=0;frame<=85;frame++) assert.equal(redPixels(frame),0,'early arrow in frame '+frame);
+    assert.ok(redPixels(105)>0,'first arrow should now be drawing');
+    assert.ok(redPixels(150)>redPixels(105),'arrow should reach full length');
     function pixel(time,box) {
       const x=Math.floor(box.x/2)*2, y=Math.floor(box.y/2)*2;
       return ffmpeg(['-ss',String(time),'-i',output,'-frames:v','1','-vf','crop=2:2:'+x+':'+y,
