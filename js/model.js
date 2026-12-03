@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory();
+  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardModel = api;
-}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function () {
+}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips) {
   'use strict';
   var serial = 0;
   var mysteryFlipDuration = 0.7;
@@ -21,7 +21,7 @@
   function createProject(mode) {
     var cards = [card(0), card(1)];
     if (mode !== 'half') cards.push(card(2));
-    var project = upgrade({ version: 4, width: 1920, height: 1080, fps: mode === 'mystery' ? 60 : 30, duration: 7, cardWidth: 320, cardHeight: 448, dropDuration: 0.8, flipDuration: 0.6, backColor: '#251b4d', borderColor: '#b9a0ff', cards: cards });
+    var project = upgrade({ version: 4, width: 1920, height: 1080, fps: mode === 'mystery' || mode === 'pips' ? 60 : 30, duration: mode === 'pips' ? 10.96 : 7, cardWidth: 320, cardHeight: 448, dropDuration: 0.8, flipDuration: 0.6, backColor: '#251b4d', borderColor: '#b9a0ff', cards: cards });
     return mode ? setMode(project, mode) : project;
   }
   function highlightLayer(name,color,width,glow,offset,opacity) {
@@ -42,6 +42,7 @@
     if (project.backgroundMode === undefined) project.backgroundMode = 'transparent';
     if (project.backgroundColor === undefined) project.backgroundColor = '#10131c';
     if (project.trapezoid === undefined) project.trapezoid = { angle: 8, borderWidth: 4, borderColor: '#ffffff', slideDuration: 0.8, interval: 0.25, startAt: 0 };
+    if (project.mode==='pips' && project.pips===undefined) project.pips=pips.defaults();
     if (project.mode === 'mystery' && project.mystery === undefined) {
       project.mystery = {revealAt:7.5, openAt:[2.5,3.5,4.5,5.5,6.5], itemIndex:2, title:'星鉄のメイス', description:'星鉄を鍛えて作ったメイス。\n銀色の穂先に、淡い星明かりを宿す。'};
     }
@@ -257,6 +258,7 @@
     return lo ? dimValue(curve.segments[lo - 1], time, curve.fade) : curve.initial;
   }
   function activeCards(project) {
+    if (project.mode==='pips') return [];
     var cards = project.cards || [], count = project.mode === 'highlight' ? 1 : project.mode === 'mystery' ? 5 : splitCount(project);
     return count ? cards.slice(0,count) : cards;
   }
@@ -265,7 +267,7 @@
     return settings.startAt + (splitCount(project)-1) * settings.interval + settings.slideDuration;
   }
   function setMode(project, mode) {
-    if (['cards','half','trapezoid','quad','highlight','mystery'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
+    if (['cards','half','trapezoid','quad','highlight','mystery','pips'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
     project.mode = mode;
     upgrade(project);
     if (mode === 'mystery') {
@@ -348,8 +350,8 @@
     range(p,'cardWidth',16,3840,'カードの幅',true); range(p,'cardHeight',16,2160,'カードの高さ',true);
     range(p,'dropDuration',0.05,10,'降下時間'); range(p,'flipDuration',0.05,10,'めくり時間');
     ['backColor','borderColor'].forEach(function (key) { if (!/^#[0-9a-f]{6}$/i.test(p[key] || '')) errors.push('カードの色は6桁のカラーコードで指定してください。'); });
-    var count=splitCount(p), cardTiming=!count && p.mode!=='highlight' && p.mode!=='mystery';
-    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight','mystery'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
+    var count=splitCount(p), cardTiming=p.mode!=='pips' && !count && p.mode!=='highlight' && p.mode!=='mystery';
+    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight','mystery','pips'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
     if (p.backgroundMode !== undefined && p.backgroundMode !== 'transparent' && p.backgroundMode !== 'solid') errors.push('背景の種類が正しくありません。');
     if (p.backgroundColor !== undefined && !/^#[0-9a-f]{6}$/i.test(p.backgroundColor)) errors.push('背景の色は6桁のカラーコードで指定してください。');
     if (count) {
@@ -363,6 +365,14 @@
         range(settings,'slideDuration',0.05,10,'登場にかける時間'); range(settings,'interval',0,10,'登場の間隔'); range(settings,'startAt',0,p.duration,'登場開始時刻');
         if (!/^#[0-9a-f]{6}$/i.test(settings.borderColor || '')) errors.push('境界線の色は6桁のカラーコードで指定してください。');
         if (splitEnd(p) > p.duration + 1e-8) errors.push(count+'つの映像が登場し終わるよう、演出の長さを延ばしてください。');
+      }
+    }
+    if(p.mode==='pips'){
+      var s=p.pips;
+      if(!s || typeof s!=='object') errors.push('進行トラッカーの設定がありません。');
+      else {
+        range(s,'count',2,12,'マス数',true);range(s,'interval',.2,10,'点灯間隔');
+        if(!/^#[0-9a-f]{6}$/i.test(s.color) || typeof s.title!=='string' || s.title.length>80 || typeof s.subtitle!=='string' || s.subtitle.length>120) errors.push('トラッカーの色とテキストを確認してください。');
       }
     }
     if (p.mode==='mystery') {
@@ -419,7 +429,7 @@
       if (typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id) || Object.prototype.hasOwnProperty.call(ids, c.id)) errors.push(label + 'IDが空か重複しています。');
       ids[c.id] = true;
       if (typeof c.name !== 'string' || c.name.length > 100) errors.push(label + '名前は100文字以内にしてください。');
-      if (p.mode!=='mystery') {
+      if (p.mode!=='mystery' && p.mode!=='pips') {
         range(c,'x',-p.width,2*p.width,label+'X位置'); range(c,'y',-p.height,2*p.height,label+'Y位置');
       }
       range(c,'dropAt',0,cardTiming ? p.duration : 120,label+'登場時刻'); range(c,'flipAt',0,cardTiming ? p.duration : 120,label+'めくる時刻');

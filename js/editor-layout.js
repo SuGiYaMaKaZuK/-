@@ -7,10 +7,12 @@
   var selected = 'pane-media';
 
   function show(id, focusTab) {
-    selected = id;
+    var pips=document.body.dataset.mode==='pips';
+    selected = pips && id==='pane-media' ? 'pane-preview' : id;
     buttons.forEach(function (button) {
       var pane = $(button.getAttribute('aria-controls')), active = pane.id === selected;
-      pane.hidden = compact.matches && !active;
+      button.hidden=pips && pane.id==='pane-media';
+      pane.hidden = button.hidden || (compact.matches && !active);
       if (compact.matches) {
         pane.setAttribute('role', 'tabpanel');
         pane.setAttribute('aria-labelledby', button.id);
@@ -40,14 +42,15 @@
     if (button) show(button.getAttribute('aria-controls'), true);
   });
   tabs.addEventListener('keydown', function (event) {
-    var index = buttons.indexOf(event.target);
+    var visible=buttons.filter(function(button){return !button.hidden;});
+    var index = visible.indexOf(event.target);
     if (index < 0) return;
     if (event.key === 'Home') index = 0;
-    else if (event.key === 'End') index = buttons.length - 1;
-    else if (event.key === 'ArrowRight') index = (index + 1) % buttons.length;
-    else if (event.key === 'ArrowLeft') index = (index + buttons.length - 1) % buttons.length;
+    else if (event.key === 'End') index = visible.length - 1;
+    else if (event.key === 'ArrowRight') index = (index + 1) % visible.length;
+    else if (event.key === 'ArrowLeft') index = (index + visible.length - 1) % visible.length;
     else return;
-    event.preventDefault(); show(buttons[index].getAttribute('aria-controls'), true);
+    event.preventDefault(); show(visible[index].getAttribute('aria-controls'), true);
   });
   function closeExtras(event) {
     if (compact.matches && extra.open && !extra.contains(event.target)) extra.open = false;

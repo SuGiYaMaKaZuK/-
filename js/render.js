@@ -80,7 +80,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery') {
+  if (project.mode === 'mystery' || project.mode === 'pips') {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -277,7 +277,7 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery') {
+  if (project.mode === 'mystery' || project.mode === 'pips') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       '-an','-threads','2','-c:v','prores_ks','-profile:v','4','-pix_fmt','yuva444p10le',
@@ -556,7 +556,18 @@ async function render(project, options) {
   let assetDirectory;
   try {
     let assets;
-    if (project.mode === 'mystery') {
+    if (project.mode==='pips') {
+      assets={frameStream:async function* (signal){
+        const canvas=options.createCanvas(project.width,project.height),ctx=canvas.getContext('2d',{willReadFrequently:true});
+        const scene=require('./pips');
+        for(let frame=0;frame<Math.ceil(project.duration*project.fps-1e-8);frame++){
+          if(signal.aborted) throw cancelled();
+          ctx.clearRect(0,0,canvas.width,canvas.height);scene.draw(ctx,project,frame/project.fps);
+          const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+          yield Buffer.from(pixels.buffer,pixels.byteOffset,pixels.byteLength);
+        }
+      }};
+    } else if (project.mode === 'mystery') {
       const frames = require('./mystery-export');
       assets = {frameStream: signal => frames(project, sources, options, signal)};
     } else if (project.mode === 'highlight') {

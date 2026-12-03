@@ -473,3 +473,6 @@
 
 #mystery-settings > label { display:grid; gap:4px; margin:8px 0; }
 #mystery-settings textarea { resize:vertical; box-sizing:border-box; width:100%; min-width:0; background:#202127; border:1px solid #454750; color:inherit; font:inherit; padding:6px; }
+
+body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,body[data-mode="pips"] #open-sabu-picker { display:none }
+@media(min-width:881px){body[data-mode="pips"] #editor-dialog .workspace{grid-template-columns:minmax(0,1fr) minmax(240px,30%)}}

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
 const bridgeSource = fs.readFileSync(path.join(__dirname, '../js/bridge.js'), 'utf8');
+const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
 const modelSource = fs.readFileSync(path.join(__dirname, '../js/model.js'), 'utf8');
 
 function setup(options = {}) {
@@ -67,6 +68,7 @@ function setup(options = {}) {
   if (!options.globalRequire) window.cep_node = { require: nodeRequire };
   // CEP mixed context exposes both window and Node's module/require globals.
   const context = vm.createContext({ window, module: { exports: {} }, require: nodeRequire, AbortController, console });
+  vm.runInContext(pipsSource, context);
   vm.runInContext(modelSource, context);
   assert.equal(context.window.CardModel, context.module.exports);
   vm.runInContext(bridgeSource, context);
@@ -94,6 +96,7 @@ test('sample projects use bundled native media paths and start from fresh editab
 test('browser-only preview can load bundled samples without any CEP or Node globals', async () => {
   const window = { location: { href: 'https://example.test/カード演出/index.html' } };
   const context = vm.createContext({ window, URL });
+  vm.runInContext(pipsSource, context);
   vm.runInContext(modelSource, context);
   vm.runInContext(bridgeSource, context);
   assert.equal(window.CardBridge.hasHost, false);
