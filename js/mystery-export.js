@@ -13,7 +13,8 @@ module.exports = async function* mysteryFrames(project, sources, options, signal
       if (!source) continue;
       // Decode at the highest displayed resolution without upscaling the original.
       const slot = board[index];
-      const fit = Math.min(slot.w*.85/source.width,slot.h*.6/source.height)*1.14;
+      const art = scene.artBox(slot);
+      const fit = Math.min(art.w/source.width,art.h/source.height)*1.14;
       const showcase = index===project.mystery.itemIndex ? item.size*.9/Math.max(source.width,source.height) : 0;
       const factor = Math.min(1,Math.max(fit,showcase)*card.mediaScale/100);
       const size = {width:Math.max(1,Math.round(source.width*factor)),height:Math.max(1,Math.round(source.height*factor))};

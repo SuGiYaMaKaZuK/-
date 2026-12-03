@@ -266,7 +266,13 @@
   });
   $('mystery-settings').addEventListener('change',function(e){
     var input=e.target,key=input.dataset.mystery;
-    if (renderBusy || !isMystery() || (key!=='itemIndex' && key!=='revealAt')) return;
+    if (renderBusy || !isMystery()) return;
+    if (key==='ratio') {
+      project.mystery.ratio=input.value;
+      if (currentTime>=project.mystery.revealAt) {setPlaying(false);currentTime=Model.mysteryArrowsEnd;}
+      edited();draw();return;
+    }
+    if (key!=='itemIndex' && key!=='revealAt') return;
     var value=input.value==='' ? project.mystery[key] : Number(input.value);
     if (!Number.isFinite(value)) value=project.mystery[key];
     if (key==='itemIndex') {project.mystery.itemIndex=Math.round(Math.max(0,Math.min(4,value)));edited();draw();return;}

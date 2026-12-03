@@ -74,3 +74,20 @@ test('the fourth arrow completes before any turn, even for early legacy cues', (
   }
   assert.ok(scene.pose(p,0,2.6,scene.layout(p)[0]).scaleX<1);
 });
+
+test('all card proportions fit the board and preserve clear arrow gaps', () => {
+  const p=model.createProject('mystery');
+  for (const [width,height] of [[1920,1080],[1080,1920],[720,720]]) {
+    Object.assign(p,{width,height});
+    for (const [name,ratio] of [['5:7',5/7],['2:3',2/3],['3:4',3/4]]) {
+      p.mystery.ratio=name;
+      const b=scene.layout(p);
+      assert.ok(Math.abs(b[0].w/b[0].h-ratio)<1e-10);
+      for (const a of b) assert.ok(a.x>a.w/2 && a.y>a.h/2 && width-a.x>a.w/2 && height-a.y>a.h/2);
+      assert.ok(b[1].x-b[0].x>b[0].w*1.1);
+      assert.ok(b[4].y-b[0].y>b[0].h);
+    }
+  }
+  delete p.mystery.ratio;model.upgrade(p);assert.equal(p.mystery.ratio,'5:7');
+  p.mystery.ratio='?';assert.ok(model.validate(p).length);
+});

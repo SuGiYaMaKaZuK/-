@@ -58,6 +58,9 @@
         project.duration=Math.max(project.duration,m.revealAt+.5);
       }
     }
+    if (project.mode==='mystery' && project.mystery && typeof project.mystery==='object' && project.mystery.ratio===undefined) {
+      project.mystery.ratio='5:7';
+    }
     if (project.mode === 'quad' && project.quad === undefined) project.quad = { layout:'columns', angle:0, borderWidth:4, borderColor:'#ffffff', slideDuration:0.8, interval:0.25, startAt:0 };
     if (project.mode === 'half' && project.half === undefined) {
       project.half = { layout:'columns', borderWidth:4, borderColor:'#ffffff', slideDuration:0.8, interval:0.25, startAt:0 };
@@ -364,6 +367,7 @@
         if (!Array.isArray(times) || times.length!==5 || !Array.from(times).every(function(time) {
           return Number.isFinite(time) && time>=mysteryArrowsEnd && time+mysteryFlipDuration<=m.revealAt+1e-8;
         })) errors.push('5枚の開く時刻を、めくり終わってから紹介に切り替わるように指定してください。');
+        if (m.ratio!==undefined && ['5:7','2:3','3:4'].indexOf(m.ratio)<0) errors.push('カードの縦横比を選び直してください。');
         range(m,'itemIndex',0,4,'紹介カードの番号（内部値）',true);
         if (typeof m.title!=='string' || m.title.length>80 || typeof m.description!=='string' || m.description.length>240) errors.push('名前は80文字、説明は240文字以内で入力してください。');
       }
