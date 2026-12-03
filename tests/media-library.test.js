@@ -47,3 +47,17 @@ test('registering media from a saved effect reuses its path and handles equal fi
   assert.equal(state.assets[0].mediaPath, project.cards[0].mediaPath);
   assert.deepEqual(state.presets, before);
 });
+
+test('remove and re-register both media types without changing saved effects',()=>{
+  const Lib=require('../js/library'),state=Lib.create();
+  const files=['image','video'].map((type,i)=>({type,name:'sample'+i,path:'C:/sample/'+i}));
+  Media.register(state,files);
+  const project=Lib.baseProject('cards');
+  files.forEach((f,i)=>Object.assign(project.cards[i],{mediaType:f.type,mediaPath:f.path}));
+  state.presets.push({id:'p',groupId:state.activeGroupId,name:'saved',project});
+  const before=JSON.stringify(state.presets);
+  for(const f of files) Media.remove(state,f.type,f.path);
+  assert.equal(state.assets.length,0);assert.deepEqual(Media.collect(JSON.parse(JSON.stringify(state))),[]);
+  assert.equal(JSON.stringify(state.presets),before);
+  Media.register(state,files);assert.equal(Media.collect(state).length,2);
+});

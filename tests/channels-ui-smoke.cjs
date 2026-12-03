@@ -63,5 +63,18 @@ let browser;
  }
  await page.locator('#toggle-channel-sidebar').click(); await page.screenshot({ path: path.join(root, 'examples/panel-channels-narrow.png') }); await page.keyboard.press('Escape');
  await page.setViewportSize({ width: 1120, height: 900 }); await page.locator('#library-home-button').click(); await page.getByRole('button', { name: '画像の外周を強調を編集', exact: true }).click(); await page.waitForFunction(() => document.querySelector('[data-thumb] img')?.naturalWidth > 0); await page.screenshot({ path: path.join(root, 'examples/panel-channels-editor.png') });
+ await page.locator('#detach-card-media').click();assert.equal(await page.locator('#detach-card-media').isVisible(),false);
+ await page.locator('#undo-edit').click();await page.waitForFunction(()=>document.querySelector('[data-thumb] img')?.naturalWidth>0);
+ await page.reload();
+ for (const kind of ['image','video']) {
+   await page.locator('#open-'+kind+'-library').click();
+   await page.getByRole("tab",{name:"未分類",exact:true}).click();
+   const before=await page.locator('.media-tile').count();assert.ok(before>0);
+   const tile=page.locator('.media-tile .preset-open').first();await tile.click();
+   await page.locator('#ask-media-remove').click();await page.locator('#cancel-media-remove').click();
+   await page.locator('#ask-media-remove').click();await page.locator('#confirm-media-remove').click();
+   assert.equal(await page.locator('.media-tile').count(),before-1);
+   await page.reload();await page.locator('#open-'+kind+'-library').click();assert.equal(await page.locator('.media-tile').count(),before-1);
+ }
  assert.deepEqual(errors, []); console.log('Channel UI passed: title/all-save UI removed, three sections, original/saved plugins, independent image/video groups + move/rename/delete/reload, quota and concurrent-move protection, real media previews, unchanged old records and 1120–384px layout.');
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { if (browser) await browser.close(); server.close(); fs.rmSync(scratch, { recursive: true, force: true }); });

@@ -7,12 +7,12 @@
   root.CardMediaLibrary = api;
 }(typeof window !== 'undefined' ? window : this, function (library, groups, model) {
   'use strict';
-  function collect(state) {
+  function collect(state, includeRemoved) {
     state = state || {};
     var records = [], lookup = Object.create(null);
     function add(source, preset, asset) {
       if (!source || typeof source.mediaPath !== 'string' || !source.mediaPath || ['image', 'video'].indexOf(source.mediaType) < 0) return;
-      var key = source.mediaType + ':' + source.mediaPath, item = lookup[key];
+      var key = localKey(source.mediaType,source.mediaPath), item = lookup[key];
       if (!item) {
         var filename = source.mediaPath.split(/[\\/]/).pop().split('?')[0];
         try { filename = decodeURIComponent(filename); } catch (ignored) {}
@@ -26,7 +26,10 @@
     (state.presets || []).forEach(function (preset) {
       model.activeCards(preset.project || {}).forEach(function (card) { add(card, preset, null); });
     });
-    return records;
+    if (includeRemoved || !state.removedMediaKeys || !state.removedMediaKeys.length) return records;
+    var removed=new Set(state.removedMediaKeys);
+    return records.filter(function(item){return item.assetIds.length || !removed.has(item.key);});
+
   }
   function localKey(type, path) {
     if (/^(?:[a-z]:[\\/]|\\\\)/i.test(path)) path = path.replace(/\//g, '\\').toLowerCase();
@@ -36,7 +39,7 @@
   function register(state, files, destinations) {
     var known = new Map(), seen = new Set(), names = state.assets.map(function (asset) { return asset.name; });
     var paths = { image: [], video: [] }, result = [];
-    collect(state).forEach(function (item) {
+    collect(state,true).forEach(function (item) {
       var key = localKey(item.mediaType, item.mediaPath);
       if (!known.has(key)) known.set(key, item);
     });
@@ -65,7 +68,21 @@
       groups.assign(state, type, paths[type], target.id);
       result.push({ type: type, count: paths[type].length, groupName: target.name });
     });
+    if (state.removedMediaKeys) state.removedMediaKeys=state.removedMediaKeys.filter(function(key){return !seen.has(key);});
     return result;
   }
-  return { collect: collect, register: register };
+  function remove(state,type,path) {
+    var key=localKey(type,path);
+    var item=collect(state).find(function(record){return record.key===key;});
+    if (!item) throw new Error('この素材はすでに一覧から削除されています。');
+    var section=groups.section(state,type);
+    section.assignments=section.assignments.filter(function(a){return localKey(type,a.mediaPath)!==key;});
+    var ids=new Set(item.assetIds);
+    state.assets=(state.assets || []).filter(function(asset){return !ids.has(asset.id);});
+    if (item.presetIds.length && !(state.removedMediaKeys || []).includes(key)) {
+      if (!state.removedMediaKeys) state.removedMediaKeys=[];
+      state.removedMediaKeys.push(key);
+    }
+  }
+  return { collect: collect, register: register, remove: remove };
 }));

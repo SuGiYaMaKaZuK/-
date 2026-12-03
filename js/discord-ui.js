@@ -125,11 +125,30 @@
   function releasePreview() { var video = $('media-preview-video'); video.pause(); video.onerror = null; video.removeAttribute('src'); video.load(); $('media-preview-image').onerror = null; $('media-preview-image').removeAttribute('src'); }
   function showMedia(item) {
     if (document.querySelector('dialog[open]')) return; releasePreview(); previewItem = item;
+    $('media-remove-question').hidden=true; $('ask-media-remove').hidden=false;
     var image = $('media-preview-image'), video = $('media-preview-video'), error = $('media-preview-error'), src = mediaURL(item.mediaPath); $('media-preview-title').textContent = item.name; $('media-preview-kind').textContent = mediaLabel(item.mediaType); $('media-preview-path').value = item.mediaPath; $('media-preview-uses').textContent = item.usedBy.length ? '使用している演出：' + item.usedBy.join('、') : '素材と配置に登録されています。'; error.hidden = true; image.hidden = item.mediaType !== 'image'; video.hidden = item.mediaType !== 'video';
     function failed() { error.textContent = '素材を表示できません。元ファイルの場所を確認してください。'; error.hidden = false; }
     if (!src) failed(); else if (item.mediaType === 'image') { image.onerror = failed; image.src = src; } else { video.onerror = failed; video.muted = true; video.src = src; } $('media-preview-dialog').showModal();
   }
   $('media-preview-dialog').addEventListener('close', function () { if (!$('media-preview-dialog').open) { releasePreview(); previewItem = null; } });
+  $('ask-media-remove').addEventListener('click',function(){
+    if (!previewItem || busy()) return;
+    this.hidden=true;$('media-remove-question').hidden=false;$('cancel-media-remove').focus();
+  });
+  $('cancel-media-remove').addEventListener('click',function(){
+    $('media-remove-question').hidden=true;$('ask-media-remove').hidden=false;$('ask-media-remove').focus();
+  });
+  $('confirm-media-remove').addEventListener('click',function(){
+    if (!previewItem || busy()) return;
+    var item=previewItem;
+    try {
+      Library.commit(function(state){Media.remove(state,item.mediaType,item.mediaPath);});
+      $('media-preview-dialog').close();status('「'+item.name+'」を一覧から削除しました。');
+      $('media-collection-search').focus();
+    } catch(error) {
+      $('media-preview-error').textContent=message(error);$('media-preview-error').hidden=false;
+    }
+  });
   $('media-preview-manage').addEventListener('click', function () { if (busy()) return; var item = previewItem; $('media-preview-dialog').close(); $('open-assets-library').click(); if (item && item.assetIds.length) { if ($('sabu-content').hidden) $('sabu-tab').click(); if ($('sabu-search').value) { $('sabu-search').value = ''; $('sabu-search').dispatchEvent(new Event('input')); } var button = Array.from(document.querySelectorAll('[data-sabu-edit]')).find(function (node) { return item.assetIds.indexOf(node.dataset.sabuEdit) >= 0; }); if (button) button.click(); } });
   $('media-collection-search').addEventListener('input', renderMedia); $('media-collection-search').addEventListener('keydown', function (event) { if (event.key === 'Escape') { event.preventDefault(); this.value = ''; renderMedia(); } });
   document.querySelectorAll('[data-library-view]').forEach(function (button) { button.addEventListener('click', function () { setView(button.dataset.libraryView, true); }); });

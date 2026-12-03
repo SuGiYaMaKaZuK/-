@@ -1,8 +1,8 @@
-Card Reveal Studio v0.25.0 検証結果
+Card Reveal Studio v0.25.1 検証結果
 
 環境：Linux / Node.js 24 / FFmpeg 7.1.5 / Chromium (headless)
 
-npm test：142件合格。
+npm test：143件合格。
 - 既存のカード・台形・外周強調、モデル検証、素材変形、透過／単色、90/120fps、実FFmpeg出力を確認。
 - 保存・別名保存・グループ移動・破損／未知形式／容量不足時の保持、Undo/Redoと素材リソースの扱いを確認。
 - 旧テロップ情報を含む保存データの読み込み互換性を確認。旧UIの登録・挿入機能を有効にする検証ではない。

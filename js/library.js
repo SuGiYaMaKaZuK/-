@@ -20,6 +20,7 @@
     state.groups.forEach(function(g){if(!g || typeof g.id!=='string' || !g.id || groups[g.id])throw new Error('グループの保存データが重複しています。');name(g.name);groups[g.id]=true;});
     state.presets.forEach(function(p){if(!p || typeof p.id!=='string' || !p.id || presets[p.id] || !groups[p.groupId] || !p.project || typeof p.project!=='object')throw new Error('演出の保存データを確認してください。元の保存データは変更していません。');name(p.name);presets[p.id]=true;});
     if(state.assets!==undefined && !Array.isArray(state.assets))throw new Error('素材と配置の保存データを確認してください。');
+    if (state.removedMediaKeys!==undefined && (!Array.isArray(state.removedMediaKeys) || !state.removedMediaKeys.every(function(key){return typeof key==='string' && /^(?:image|video):./.test(key); }))) throw new Error('素材一覧の保存データを確認してください。');
     var assets={};(state.assets || []).forEach(function(asset){validatePlacement(asset);if(typeof asset.id!=='string' || !asset.id || assets[asset.id])throw new Error('素材と配置の保存データが重複しています。');assets[asset.id]=true;name(asset.name);});
     if(state.titles!==undefined && !Array.isArray(state.titles))throw new Error('テロップの保存データを確認してください。');
     var titles={};(state.titles || []).forEach(function(t){validateTitle(t);if(typeof t.id!=='string' || !t.id || titles[t.id] || !groups[t.groupId])throw new Error('テロップの保存先を確認してください。');titles[t.id]=true;name(t.name);});
