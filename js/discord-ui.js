@@ -58,6 +58,7 @@
     var group = mediaView.group;
     $('sidebar-group-name').textContent = isMedia() ? mediaLabel(mediaKind()) : 'プラグイン'; $('sidebar-group-name').title = $('sidebar-group-name').textContent;
     $('channel-effect-count').textContent = mediaView.effectCount;
+    $('channel-template-count').textContent = $('template-panel').querySelectorAll('[data-template-mode]').length;
     var section = isMedia() ? mediaView.mediaGroups[mediaKind()] : null;
     var visibleGroup = section ? section.groups.find(function (item) { return item.id === section.activeGroupId; }) : group;
     $('compact-group-name').textContent = visibleGroup.name;

@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null));
+  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null), root.CardFonts || (typeof require==='function' ? require('./fonts') : null));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardModel = api;
-}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips) {
+}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips, fonts) {
   'use strict';
   var serial = 0;
   var mysteryFlipDuration = 0.7;
@@ -43,6 +43,7 @@
     if (project.backgroundColor === undefined) project.backgroundColor = '#10131c';
     if (project.trapezoid === undefined) project.trapezoid = { angle: 8, borderWidth: 4, borderColor: '#ffffff', slideDuration: 0.8, interval: 0.25, startAt: 0 };
     if (project.mode==='pips' && project.pips===undefined) project.pips=pips.defaults();
+    if (project.mode==='pips' && project.pips && typeof project.pips==='object' && project.pips.labels===undefined) project.pips.labels=pips.defaultLabels();
     if (project.mode === 'mystery' && project.mystery === undefined) {
       project.mystery = {revealAt:7.5, openAt:[2.5,3.5,4.5,5.5,6.5], itemIndex:2, title:'星鉄のメイス', description:'星鉄を鍛えて作ったメイス。\n銀色の穂先に、淡い星明かりを宿す。'};
     }
@@ -372,6 +373,10 @@
       if(!s || typeof s!=='object') errors.push('進行トラッカーの設定がありません。');
       else {
         range(s,'count',2,12,'マス数',true);range(s,'interval',.2,10,'点灯間隔');
+        if (!fonts.valid(s.titleFont) || !fonts.valid(s.subtitleFont)) errors.push('フォント名は128文字以内で入力してください。');
+        if (s.labels!==undefined && (!Array.isArray(s.labels) || s.labels.length!==12 || !Array.from(s.labels).every(function(label){
+          return label && typeof label.text==='string' && label.text.length<=40 && fonts.valid(label.font);
+        }))) errors.push('各マスの文字とフォントを確認してください。');
         if(!/^#[0-9a-f]{6}$/i.test(s.color) || typeof s.title!=='string' || s.title.length>80 || typeof s.subtitle!=='string' || s.subtitle.length>120) errors.push('トラッカーの色とテキストを確認してください。');
       }
     }
@@ -388,7 +393,7 @@
         range(m,'itemIndex',0,4,'紹介カードの番号（内部値）',true);
         var intros=m.intros===undefined ? [m] : m.intros;
         if (!Array.isArray(intros) || (m.intros!==undefined && intros.length!==5) || !Array.from(intros).every(function(intro){
-          return intro && typeof intro.title==='string' && intro.title.length<=80 && typeof intro.description==='string' && intro.description.length<=240;
+          return intro && typeof intro.title==='string' && intro.title.length<=80 && typeof intro.description==='string' && intro.description.length<=240 && fonts.valid(intro.titleFont) && fonts.valid(intro.descriptionFont);
         })) errors.push('各カードの名前は80文字、紹介文は240文字以内で入力してください。');
       }
       if (!Array.isArray(p.cards) || p.cards.length<5) errors.push('紹介には5枚のカードが必要です。');

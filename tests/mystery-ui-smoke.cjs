@@ -27,6 +27,8 @@ const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
     }
     await ui('[data-mystery=itemIndex]').selectOption('4');
     await ui('[data-mystery=title]').fill('風の石');
+    await ui('[data-mystery=titleFont]').fill('DejaVu Serif');
+    await ui('[data-mystery=descriptionFont]').fill('DejaVu Sans Mono');
     await ui('[data-mystery=description]').fill('昨日の風を\n閉じ込めた石。');
     const cues=[3.5,.75,2.25,.75,0];
     for (let i=0;i<5;i++) {
@@ -58,6 +60,8 @@ const root = path.resolve(process.argv[2] || path.join(__dirname,'..'));
     for(let i=0;i<5;i++){
       await ui('[data-mystery=itemIndex]').selectOption(String(i));
       assert.equal(await ui('#mystery-intro-label').textContent(),(i+1)+'枚目の紹介文');
+      assert.equal(await ui('[data-mystery=titleFont]').inputValue(),i===4?'DejaVu Serif':'');
+      assert.equal(await ui('[data-mystery=descriptionFont]').inputValue(),i===4?'DejaVu Sans Mono':'');
       assert.equal(await ui('[data-mystery=description]').inputValue(),i===4?'昨日の風を\n閉じ込めた石。':'カード'+(i+1)+'の説明');
     }
     await ui('[aria-controls="pane-media"]').click();

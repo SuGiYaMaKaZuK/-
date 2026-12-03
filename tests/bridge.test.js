@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const url = require('node:url');
 const bridgeSource = fs.readFileSync(path.join(__dirname, '../js/bridge.js'), 'utf8');
+const fontsSource = fs.readFileSync(path.join(__dirname, '../js/fonts.js'), 'utf8');
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
 const modelSource = fs.readFileSync(path.join(__dirname, '../js/model.js'), 'utf8');
 
@@ -33,6 +34,7 @@ function setup(options = {}) {
     if (name === 'path') return path;
     if (name === 'url') return url;
     if (name === 'process') return { env: {}, platform: 'win32' };
+    if (name === 'child_process' && options.fontScan) return {execFile:options.fontScan};
     if (name === path.join(root, 'js', 'render.js')) return {
       render: async (project, settings) => {
         rendered.push({ project, settings });
@@ -68,6 +70,7 @@ function setup(options = {}) {
   if (!options.globalRequire) window.cep_node = { require: nodeRequire };
   // CEP mixed context exposes both window and Node's module/require globals.
   const context = vm.createContext({ window, module: { exports: {} }, require: nodeRequire, AbortController, console });
+  vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
   vm.runInContext(modelSource, context);
   assert.equal(context.window.CardModel, context.module.exports);
@@ -96,6 +99,7 @@ test('sample projects use bundled native media paths and start from fresh editab
 test('browser-only preview can load bundled samples without any CEP or Node globals', async () => {
   const window = { location: { href: 'https://example.test/カード演出/index.html' } };
   const context = vm.createContext({ window, URL });
+  vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
   vm.runInContext(modelSource, context);
   vm.runInContext(bridgeSource, context);
@@ -106,6 +110,17 @@ test('browser-only preview can load bundled samples without any CEP or Node glob
   assert.equal(window.CardModel.validate(project).length, 0);
   assert.equal(window.CardBridge.importRendered, undefined);
   assert.equal(window.CardBridge.openOutputFolder, undefined);
+});
+
+test('Windows font suggestions preserve localized names and tolerate an unavailable scanner',async () => {
+  const available=setup({fontScan(file,args,settings,done){
+    assert.ok(file.endsWith('powershell.exe'));
+    assert.equal(settings.windowsHide,true);
+    done(null,'游ゴシック\r\nExample Sans\r\n');
+  }});
+  assert.deepEqual(Array.from(await available.api.listFontFamilies()),['游ゴシック','Example Sans']);
+  const blocked=setup({fontScan(file,args,settings,done){done(new Error('unavailable'));}});
+  assert.equal((await blocked.api.listFontFamilies()).length,0);
 });
 
 test('CEP native media picker opens directly without loading an ExtendScript dialog', async () => {

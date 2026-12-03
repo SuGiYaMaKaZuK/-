@@ -1,11 +1,14 @@
 (function(root,factory){
-  var api=factory();
+  var api=factory(root.CardFonts || require('./fonts'));
   if(typeof module==='object' && module.exports) module.exports=api;
   root.CardPips=api;
-}(typeof window!=='undefined'?window:this,function(){
+}(typeof window!=='undefined'?window:this,function(fonts){
   'use strict';
+  function defaultLabels(){
+    return Array.from({length:12},function(_,i){return {text:'P'+(i+1)};});
+  }
   function defaults(){
-    return {count:6,interval:1.08,color:'#ee3315',title:'ONE CONTINUOUS PATH',subtitle:'› SWITCH POINTS AS YOU GO'};
+    return {count:6,interval:1.08,color:'#ee3315',title:'ONE CONTINUOUS PATH',subtitle:'› SWITCH POINTS AS YOU GO',labels:defaultLabels()};
   }
   function cycle(s){return 1.32+(s.count-1)*s.interval+1.75;}
   function phase(s,time,index){
@@ -20,8 +23,8 @@
     if(p.backgroundMode==='solid'){c.fillStyle=p.backgroundColor;c.fillRect(0,0,p.width,p.height);}
     c.translate(p.width/2,p.height/2);c.scale(unit,unit);
     c.textAlign='center';c.textBaseline='middle';c.fillStyle='#f5f5f5';
-    c.font='500 24px "Arial Narrow","Yu Gothic UI",sans-serif';c.fillText(s.title,0,-37,760);
-    c.fillStyle='#c4c4c4';c.font='10px "Courier New","Meiryo",monospace';c.fillText(s.subtitle,0,-11,700);
+    c.font='500 24px '+fonts.family(s.titleFont,'"Arial Narrow","Yu Gothic UI",sans-serif');c.fillText(s.title,0,-37,760);
+    c.fillStyle='#c4c4c4';c.font='10px '+fonts.family(s.subtitleFont,'"Courier New","Meiryo",monospace');c.fillText(s.subtitle,0,-11,700);
     c.translate(0,58);
     var fit=Math.min(1,770/(s.count*75-25));
     c.scale(fit,fit);var left=-(s.count-1)*75/2;
@@ -34,9 +37,11 @@
         c.fillRect(x-outer/2,-outer/2,outer,outer);c.globalAlpha=1;
       }
       var size=50*at.fill;if(size){c.fillStyle=s.color;c.fillRect(x-size/2,-size/2,size,size);}
-      c.fillStyle='#dedede';c.font='bold 16px Arial,sans-serif';c.fillText('P'+(i+1),x,-36);
+      var label=s.labels && s.labels[i];
+      c.fillStyle='#dedede';c.font='bold 16px '+fonts.family(label && label.font,'Arial,sans-serif');
+      c.fillText(label ? label.text : 'P'+(i+1),x,-36,69);
     }
     c.restore();
   }
-  return {defaults:defaults,cycle:cycle,phase:phase,draw:draw};
+  return {defaults:defaults,defaultLabels:defaultLabels,cycle:cycle,phase:phase,draw:draw};
 }));

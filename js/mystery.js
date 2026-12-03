@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory(root.CardModel || require('./model'));
+  var api = factory(root.CardModel || require('./model'), root.CardFonts || require('./fonts'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardMystery = api;
-}(typeof window === 'undefined' ? this : window, function (model) {
+}(typeof window === 'undefined' ? this : window, function (model, fonts) {
   'use strict';
   var font = '"Yu Gothic UI","Meiryo","Noto Sans CJK JP",sans-serif';
   var gemColors = ['#ff9468', '#8cdac3', '#beb0ff', '#68ccff', '#ffd176'];
@@ -164,10 +164,10 @@
       }); result.push(line);
     }); return result;
   }
-  function textBlock(c,value,x,y,width,height,initial,weight,color) {
+  function textBlock(c,value,x,y,width,height,initial,weight,color,family) {
     var size=initial, list;
     do {
-      c.font=weight+' '+size+'px '+font; list=lines(c,value,width);
+      c.font=weight+' '+size+'px '+family; list=lines(c,value,width);
       if (list.length*size*1.3<=height) break;
       size*=0.88;
     } while (size>0.8);
@@ -195,9 +195,9 @@
     c.fillStyle='#ddb97e'; c.fillRect(x,y,unit*.069,unit*.006);
     c.textBaseline='bottom'; c.font='600 '+unit*.022+'px '+font; c.fillText('RELIC   /   0'+(i+1),x,y-unit*.021);
     var intro=p.mystery.intros ? p.mystery.intros[i] : p.mystery;
-    textBlock(c,intro.title,x,y+unit*.035,tw,h*(tall?.115:.185),unit*.083,'bold','#fff6e7');
+    textBlock(c,intro.title,x,y+unit*.035,tw,h*(tall?.115:.185),unit*.083,'bold','#fff6e7',fonts.family(intro.titleFont,font));
     c.globalAlpha*=smooth((age-.23)/.38);
-    textBlock(c,intro.description,x,y+h*(tall?.15:.247),tw,h*(tall?.21:.29),unit*.035,'normal','#e4d7ee'); c.restore();
+    textBlock(c,intro.description,x,y+h*(tall?.15:.247),tw,h*(tall?.21:.29),unit*.035,'normal','#e4d7ee',fonts.family(intro.descriptionFont,font)); c.restore();
   }
   function draw(c,project,t,images) {
     var age=t-project.mystery.revealAt, mix=ease(age/transitionDuration(project)), slots=layout(project);

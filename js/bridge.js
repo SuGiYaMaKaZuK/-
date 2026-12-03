@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.26.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.27.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -69,6 +69,20 @@
     api.hasHost = true; connection.ready = true;
   } catch (error) { connection.initializationError = 'Premiereのファイル機能を初期化できませんでした。' + (error.message || String(error)); console.error('CEP initialization', error); return; }
   var activeController = null, activeTitleInsertion = false;
+  api.listFontFamilies = function () {
+    if (nodeProcess.platform !== 'win32') return Promise.resolve([]);
+    // WPF includes per-user fonts and localized family names. Keep the scan off the UI thread.
+    var command = '[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ' +
+      'Add-Type -AssemblyName PresentationCore; [Windows.Media.Fonts]::SystemFontFamilies | ' +
+      'ForEach-Object { $_.FamilyNames.Values } | Sort-Object -Unique';
+    var executable = path.join(nodeProcess.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    return new Promise(function (resolve) {
+      nodeRequire('child_process').execFile(executable, ['-NoProfile', '-NonInteractive', '-Command', command],
+        {windowsHide:true, encoding:'utf8', timeout:15000, maxBuffer:4194304}, function (error, output) {
+          resolve(error ? [] : output.split(/\r?\n/).map(function(name){return name.trim();}).filter(Boolean));
+        });
+    });
+  };
   function scriptArgument(value) {
     // ExtendScript is ES3; unlike modern JS it treats these Unicode characters
     // as line breaks inside string literals, even when JSON.stringify emits them.

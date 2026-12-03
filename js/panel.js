@@ -218,7 +218,8 @@
     $('source-description').textContent=isHighlight()?'素材は1つ。別モードの設定も保持します。':(isSplit()?'各パネルに画像や動画を設定。':'選択して編集。↑ ↓ で順番を変更。');
     $('background-mode').value=project.backgroundMode || 'transparent';$('background-color-field').hidden=project.backgroundMode!=='solid';$('background-badge').textContent=project.backgroundMode==='solid'?'背景に色を付けています':'背景は透明です';
     if(mode==='pips'){
-      document.querySelectorAll('[data-pip]').forEach(function(input){input.value=project.pips[input.dataset.pip];});
+      document.querySelectorAll('[data-pip]').forEach(function(input){input.value=project.pips[input.dataset.pip] || '';});
+      syncPipLabels();
       $('preview-title').textContent='進行トラッカー';$('preview-keyboard-help').textContent='Spaceで再生・一時停止';
       document.querySelector('#advanced-settings summary').textContent='画面サイズ・フレームレート';
     }
@@ -229,9 +230,8 @@
         input.value=Number((settings.openAt[Number(input.dataset.openSlot)]-Model.mysteryArrowsEnd).toFixed(6));
         input.max=120-.5-Model.mysteryFlipDuration-Model.mysteryArrowsEnd;
       });
-      document.querySelectorAll('[data-mystery]').forEach(function(input){
-        var key=input.dataset.mystery;
-        if (key!=='description' && key!=='title') input.value=settings[key];
+      document.querySelectorAll('[data-mystery]:not([data-intro])').forEach(function(input){
+        input.value=settings[input.dataset.mystery];
       });
       syncIntroText();
       var revealInput=document.querySelector('[data-mystery="revealAt"]');
@@ -272,12 +272,13 @@
   function syncIntroText(){
     var settings=project.mystery,intro=settings.intros[settings.itemIndex];
     $('mystery-intro-label').textContent=(settings.itemIndex+1)+'枚目の紹介文';
-    document.querySelector('[data-mystery="title"]').value=intro.title;
-    document.querySelector('[data-mystery="description"]').value=intro.description;
+    document.querySelectorAll('[data-intro]').forEach(function(input){
+      input.value=intro[input.dataset.mystery] || '';
+    });
   }
   $('mystery-settings').addEventListener('input',function(e){
     var input=e.target,key=input.dataset.mystery;
-    if (renderBusy || !isMystery() || (key!=='title' && key!=='description')) return;
+    if (renderBusy || !isMystery() || !input.hasAttribute('data-intro')) return;
     project.mystery.intros[project.mystery.itemIndex][key]=input.value; edited(); draw();
   });
   $('mystery-settings').addEventListener('change',function(e){
@@ -304,10 +305,38 @@
     if (!$('editor-panes').hidden) document.querySelector('[aria-controls="pane-preview"]').click();
     draw();
   });
+  function syncPipLabels(){
+    var slot=$('pip-label-slot'), count=project.pips.count;
+    var index=Math.min(Math.max(0,slot.selectedIndex),count-1);
+    if(slot.options.length!==count){
+      slot.replaceChildren();
+      for(var i=0;i<count;i++) slot.add(new Option((i+1)+'マス目',String(i)));
+    }
+    slot.selectedIndex=index;
+    var label=project.pips.labels[index];
+    document.querySelectorAll('[data-pip-label]').forEach(function(input){
+      input.value=label[input.dataset.pipLabel] || '';
+    });
+  }
+  $('pip-label-slot').addEventListener('change',syncPipLabels);
+  var fontsRequested=false;
+  document.addEventListener('focusin',async function(event){
+    if(fontsRequested || event.target.getAttribute('list')!=='local-fonts' || !Bridge.listFontFamilies) return;
+    fontsRequested=true;
+    var names;
+    try { names=await Bridge.listFontFamilies(); } catch(error) { names=[]; }
+    if(!names.length) return;
+    var options=document.createDocumentFragment();
+    names.forEach(function(name){var option=document.createElement('option');option.value=name;options.appendChild(option);});
+    $('local-fonts').replaceChildren(options);
+  });
   $('pips-settings').addEventListener('input',function(e){
     var input=e.target,key=input.dataset.pip;
-    if(renderBusy || project.mode!=='pips' || !key || input.type==='number') return;
-    project.pips[key]=input.value;edited();draw();
+    if(renderBusy || project.mode!=='pips' || input.type==='number') return;
+    if(input.dataset.pipLabel) project.pips.labels[$('pip-label-slot').selectedIndex][input.dataset.pipLabel]=input.value;
+    else if(key) project.pips[key]=input.value;
+    else return;
+    edited();draw();
   });
   $('pips-settings').addEventListener('change',function(e){
     var input=e.target,key=input.dataset.pip;
