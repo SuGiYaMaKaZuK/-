@@ -3,10 +3,11 @@
   if(!Model && typeof module==='object' && module.exports)Model=require('./model');
   var Timeline=root.CardTimelineModel;if(!Timeline && typeof window==='undefined' && typeof module==='object' && module.exports)Timeline=require('./timeline-model');
   var MediaGroups=root.CardMediaGroups;if(!MediaGroups && typeof window==='undefined' && typeof module==='object' && module.exports)MediaGroups=require('./media-groups');
-  var api=factory(Model,Timeline,MediaGroups);
+  var Showcase=root.CardShowcase || (typeof window==='undefined' && typeof require==='function' ? require('./showcase') : null);
+  var api=factory(Model,Timeline,MediaGroups,Showcase);
   if(typeof module==='object' && module.exports)module.exports=api;
   root.CardLibrary=api;
-}(typeof window!=='undefined'?window:this,function(Model,Timeline,MediaGroups){
+}(typeof window!=='undefined'?window:this,function(Model,Timeline,MediaGroups,Showcase){
   'use strict';
   var key='cardReveal.library.v1',legacyKey='cardReveal.presets.v1';
   function clone(value){return JSON.parse(JSON.stringify(value));}
@@ -82,6 +83,10 @@
   function placementFrom(project,cardId){
     var c=project.cards.find(function(c){return c.id===cardId;});if(!c)throw new Error('保存する素材を選んでください。');
     var frame={width:project.cardWidth,height:project.cardHeight};
+    if(project.mode==='showcase'){
+      var box=Showcase.layout(project),size=box.size*box.scale;
+      frame={width:size,height:size};
+    }
     if(project.mode==='highlight')frame=project.highlight;
     if(project.mode==='trapezoid')frame={width:project.width/3,height:project.height};
     if(project.mode==='half' || project.mode==='quad'){

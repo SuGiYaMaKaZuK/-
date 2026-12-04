@@ -80,7 +80,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery' || project.mode === 'pips') {
+  if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase') {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -133,7 +133,7 @@ function validate(project, outputPath) {
   if (typeof outputPath !== 'string' || !path.isAbsolute(outputPath) || path.extname(outputPath).toLowerCase() !== '.mov') throw new Error('書き出し先は絶対パスの .mov ファイルにしてください。');
   activeCards(project).forEach(function (card, index) {
     const label = cardLabel(card, index);
-    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery') {
+    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'showcase') {
       number(card.x, label + 'のX位置', -7680, 15360);
       number(card.y, label + 'のY位置', -4320, 8640);
       number(card.dropAt, label + 'の登場時刻', 0, project.duration);
@@ -277,7 +277,7 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery' || project.mode === 'pips') {
+  if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       '-an','-threads','2','-c:v','prores_ks','-profile:v','4','-pix_fmt','yuva444p10le',
@@ -567,6 +567,9 @@ async function render(project, options) {
           yield Buffer.from(pixels.buffer,pixels.byteOffset,pixels.byteLength);
         }
       }};
+    } else if (project.mode === 'showcase') {
+      const frames = require('./showcase-export');
+      assets = {frameStream: signal => frames(project, sources, options, signal)};
     } else if (project.mode === 'mystery') {
       const frames = require('./mystery-export');
       assets = {frameStream: signal => frames(project, sources, options, signal)};

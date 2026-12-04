@@ -480,3 +480,7 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
 .pip-label-editor { display:grid; gap:6px; margin-top:8px; }
 #pips-settings .basic-fields > label, .pip-label-editor > label { min-width:0; }
 #pips-settings input, .pip-label-editor select, #mystery-settings input[list] { min-width:0; max-width:100%; }
+
+#showcase-settings .showcase-fields { display:grid; gap:4px; margin-block:7px; min-width:0; }
+#showcase-settings input, #showcase-settings textarea { box-sizing:border-box; width:100%; min-width:0; }
+#showcase-settings textarea { resize:vertical; background:#202127; color:inherit; border:1px solid #454750; border-radius:4px; padding:6px; font:inherit; }
