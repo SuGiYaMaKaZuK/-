@@ -5,6 +5,7 @@ const {readFrames} = require('./alpha-source');
 module.exports = async function* showcaseFrames(project, sources, options, signal) {
   const canvas = options.createCanvas(project.width,project.height);
   const ctx = canvas.getContext('2d',{willReadFrequently:true});
+  const backdrop = scene.renderBackdrop(project, options.createCanvas);
   const card = project.cards[0], source = sources[0];
   let frames, layer, layerContext, pixels;
   if (source) {
@@ -26,7 +27,7 @@ module.exports = async function* showcaseFrames(project, sources, options, signa
         if(!next.done){pixels.data.set(next.value);layerContext.putImageData(pixels,0,0);}
       }
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      scene.draw(ctx,project,frame/project.fps,layer);
+      scene.draw(ctx,project,frame/project.fps,layer,backdrop);
       const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
       yield Buffer.from(rgba.buffer,rgba.byteOffset,rgba.byteLength);
     }

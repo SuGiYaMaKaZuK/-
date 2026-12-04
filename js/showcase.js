@@ -20,7 +20,7 @@
   function diamond(c, x, y, width, height) {
     c.moveTo(x, y-height); c.lineTo(x+width, y); c.lineTo(x, y+height); c.lineTo(x-width, y); c.closePath();
   }
-  function backdrop(c, w, h, time) {
+  function paintBackdrop(c, w, h) {
     var light = c.createRadialGradient(w*.44,h*.39,0,w*.45,h*.47,Math.max(w,h)*.7);
     light.addColorStop(0,'#450951'); light.addColorStop(.52,'#250830'); light.addColorStop(1,'#0b0716');
     c.fillStyle=light; c.fillRect(0,0,w,h);
@@ -28,6 +28,8 @@
     haze.addColorStop(0,'rgba(129,16,151,.18)');haze.addColorStop(1,'rgba(129,16,151,0)');
     c.fillStyle=haze;c.beginPath();c.moveTo(0,h*.12);c.bezierCurveTo(w*.32,h*.39,w*.48,h*.03,w*.69,h);
     c.lineTo(0,h);c.closePath();c.fill();
+  }
+  function drawDiamonds(c,w,h,time) {
     c.fillStyle='rgba(236,153,252,.085)'; c.beginPath();
     var shift=(time*3)%36;
     for (var y=-36; y<h+36; y+=36) {
@@ -135,7 +137,13 @@
       c.fillText(row.text,23,7,box.textWidth-23);c.restore();
     });c.restore();
   }
-  function draw(c,p,seconds,source) {
+  function renderBackdrop(p,createCanvas) {
+    var box=layout(p),canvas=createCanvas(p.width,p.height);
+    var c=canvas.getContext('2d',{willReadFrequently:true});
+    c.scale(box.scale,box.scale);paintBackdrop(c,box.width,box.height);
+    return canvas;
+  }
+  function draw(c,p,seconds,source,backdrop) {
     var box=layout(p), w=box.width,h=box.height;
     // Short edits keep the full entrance and exit; extending a clip extends its hold.
     var speed=Math.min(1,p.duration/3),time=seconds/speed;
@@ -153,10 +161,15 @@
       var bottom=Math.sqrt(r*r-w*w/4);
       c.beginPath();c.arc(w/2,bottom+(h+r-bottom)*leave,r,0,Math.PI*2);c.clip();
     }
-    backdrop(c,w,h,time);
+    if (backdrop && enter===1 && leave===0) {
+      // Copy the fully opaque background at its native resolution. During a wipe
+      // each layer must still be composited under the original antialiased clip.
+      c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(backdrop,0,0);c.restore();
+    } else paintBackdrop(c,w,h);
+    drawDiamonds(c,w,h,time);
     drawItem(c,box,p.cards[0],source,time);
     drawText(c,box,p.showcase,time);
     c.restore();
   }
-  return {layout:layout,draw:draw};
+  return {layout:layout,draw:draw,renderBackdrop:renderBackdrop};
 }));

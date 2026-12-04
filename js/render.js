@@ -13,6 +13,9 @@ const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 
 const activeCards = model.activeCards;
+// Fixed QP 1 keeps the finest quantization instead of searching for a
+// bitrate-constrained quantizer for every slice. Preserve profile and alpha.
+const proRes4444 = ['-c:v', 'prores_ks', '-profile:v', '4', '-qscale:v', '1', '-pix_fmt', 'yuva444p10le'];
 
 function failure(code, message, details) {
   const error = new Error(message);
@@ -280,7 +283,7 @@ function buildArgs(project, outputPath, sources, assets) {
   if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
-      '-an','-threads','2','-c:v','prores_ks','-profile:v','4','-pix_fmt','yuva444p10le',
+      '-an','-threads','2',...proRes4444,
       '-vendor','apl0','-progress','pipe:1','-nostats',outputPath];
   }
   if (model.splitCount(project)) return buildSplitArgs(project, outputPath, sources, assets);
@@ -326,7 +329,7 @@ function buildArgs(project, outputPath, sources, assets) {
     const previous = index === 0 ? 'base' : 'out' + (index - 1);
     graph.push('[' + previous + '][' + prefix + 'flip]overlay=x=\'' + card.x + '-overlay_w/2\':y=\'' + centerY + '-overlay_h/2\':enable=\'gte(t,' + card.dropAt + ')\':eval=frame:format=auto[out' + index + ']');
   });
-  args.push('-filter_complex', graph.join(';'), '-map', '[out' + (project.cards.length - 1) + ']', '-an', '-t', String(duration), '-r', String(fps), '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
+  args.push('-filter_complex', graph.join(';'), '-map', '[out' + (project.cards.length - 1) + ']', '-an', '-t', String(duration), '-r', String(fps), ...proRes4444, '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
   return args;
 }
 
@@ -428,7 +431,7 @@ function buildSplitArgs(project, outputPath, sources, assets) {
     const progress = 'clip((t-' + dropAt + ')/' + settings.slideDuration + ',0,1)';
     graph.push('[' + previous + '][' + layer + ']overlay=x=' + left + ':y=\'' + top + '-' + (top+height) + '*pow(1-' + progress + ',3)\':enable=\'gte(t,' + dropAt + ')\':eval=frame:format=auto[out' + index + ']');
   });
-  args.push('-filter_complex', graph.join(';'), '-map', '[out'+(polygons.length-1)+']', '-an', '-t', String(duration), '-r', String(fps), '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
+  args.push('-filter_complex', graph.join(';'), '-map', '[out'+(polygons.length-1)+']', '-an', '-t', String(duration), '-r', String(fps), ...proRes4444, '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
   return args;
 }
 
@@ -500,7 +503,7 @@ function buildHighlightArgs(project, outputPath, sources, assets) {
   const background = project.backgroundMode === 'solid' ? color(project.backgroundColor, '背景の色') : 'black@0';
   graph.push('color=c=' + background + ':s=' + project.width + 'x' + project.height + ':r=' + fps + ':d=' + duration + ',format=rgba[highlightBackground]');
   graph.push('[highlightBackground][' + rotated + ']overlay=x=\'' + settings.x + '-overlay_w/2\':y=\'' + settings.y + '-overlay_h/2\':format=auto[highlightOutput]');
-  args.push('-filter_complex', graph.join(';'), '-map', '[highlightOutput]', '-an', '-t', String(duration), '-r', String(fps), '-c:v', 'prores_ks', '-profile:v', '4', '-pix_fmt', 'yuva444p10le', '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
+  args.push('-filter_complex', graph.join(';'), '-map', '[highlightOutput]', '-an', '-t', String(duration), '-r', String(fps), ...proRes4444, '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
   return args;
 }
 

@@ -22,6 +22,20 @@ const ff=(...args)=>execFileSync('ffmpeg',['-v','error','-y',...args],{maxBuffer
   s.details.forEach((row,i)=>Object.assign(row,{text:'Row '+i,font:['DejaVu Serif','DejaVu Sans Mono','DejaVu Sans'][i]}));
   function pixels(){return ff('-i',output,'-pix_fmt','rgba','-threads','1','-f','rawvideo','pipe:1');}
   function at(data,frame,x,y){const offset=(frame*w*h+y*w+x)*4;return data.subarray(offset,offset+4);}
+  // Unclipped frames can reuse the opaque backdrop. Compare every channel,
+  // including the antialiased edges of both wipes, at non-integral scales.
+  for(const [width,height] of [[350,198],[198,350]]){
+    const sample=Object.assign({},p,{width,height});
+    const backdrop=scene.renderBackdrop(sample,createCanvas);
+    for(const t of [0,.29,.58,1.88,3.6,4]){
+      const renderPixels=background=>{
+        const context=createCanvas(width,height).getContext('2d');
+        scene.draw(context,sample,t,png,background);
+        return Buffer.from(context.getImageData(0,0,width,height).data);
+      };
+      assert.ok(renderPixels(null).equals(renderPixels(backdrop)),'backdrop parity at '+t+' ('+width+'×'+height+')');
+    }
+  }
   Object.assign(p.cards[0],{mediaPath:image,mediaType:'image'});
   await renderer.render(p,{createCanvas:trace,outputPath:output});
   let data=pixels();assert.equal(data.length,48*w*h*4);
