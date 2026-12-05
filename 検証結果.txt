@@ -1,6 +1,8 @@
-Card Reveal Studio v0.30.0 検証結果
+Card Reveal Studio v0.30.1 検証結果
 
 環境：Linux / Node.js 24 / FFmpeg 7.1.5 / Chromium (headless)
+
+Adobe 公式 ExtensionManifest v7 XSD で配布ZIPの登録ファイルを検証。v0.30.0 の Geometry で3件のエラーを再現し、v0.30.1 の登録ファイルが検証を通過することを確認。
 
 3枚の画像紹介では、3つの画像の差し替え、独立した説明文とフォント、保存後の再編集を幅360pxのパネルで確認。異なる縦横比の画像を透過ProRes 4444に書き出し、色、退場後の透過、フレーム数を検証。
 

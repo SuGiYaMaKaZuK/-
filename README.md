@@ -1,14 +1,16 @@
-# Card Reveal Studio v0.30.0
+# Card Reveal Studio v0.30.1
 
 Premiere Pro 2026（26.x）・Windows向けの編集支援パネルです。3枚の画像紹介・アイテム紹介・進行トラッカー・ミステリーカード紹介・カードめくり・2分割スライド・台形3分割・4分割スライド・画像の外周強調を作成し、編集済みの素材として保存できます。DiscordをイメージしたUIで、プラグイン・動画・画像を切り替えます。
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/CardReveal-v0.30.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/CardReveal-v0.30.1.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → Card Reveal カード演出** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.30.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.30.1** を確認できます。
+
+v0.30.1 は、Premiere のエクステンション一覧に表示されない場合に備え、パネル登録ファイルの要素順を Adobe の定義に合わせました。更新後はインストーラーで配置済みファイルと CEP の設定を確認します。
 
 更新後も保存済みの演出と素材・配置を引き継ぎます。GitHubのCode → Download ZIPから取得した場合は、インストール時にサンプル画像を復元します。
 

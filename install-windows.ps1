@@ -60,6 +60,25 @@ if (-not [string]::Equals($sourcePath, $extensionPath, [StringComparison]::Ordin
     }
 }
 
+# Premiere discovers the panel through these files before it starts the renderer.
+foreach ($relativePath in @('CSXS\manifest.xml', 'index.html', 'js\host.jsx')) {
+    $sourceFile = Join-Path $sourcePath $relativePath
+    $installedFile = Join-Path $extensionPath $relativePath
+    if ((Get-FileHash -LiteralPath $sourceFile).Hash -ne (Get-FileHash -LiteralPath $installedFile).Hash) {
+        throw "インストール先のファイルが一致しません: $installedFile"
+    }
+}
+# Adobe の開発用設定です。他の未署名 CEP 拡張にも影響する共有設定です。
+if (-not (Test-Path -LiteralPath $debugRegistryPath)) {
+    New-Item -Path $debugRegistryPath -Force | Out-Null
+}
+New-ItemProperty -Path $debugRegistryPath -Name 'PlayerDebugMode' -Value '1' -PropertyType String -Force | Out-Null
+
+if ((Get-ItemPropertyValue -LiteralPath $debugRegistryPath -Name 'PlayerDebugMode') -ne '1') {
+    throw 'Adobe CEP の開発用設定を確認できません。'
+}
+Write-Host 'パネルの配置と CEP 12 の登録設定を確認しました。' -ForegroundColor Green
+
 # FFmpeg 本体は ZIP に同梱せず、必要な場合だけ固定リリースから取得します。
 $ffmpegPath = Join-Path $extensionPath 'bin\ffmpeg.exe'
 $ffmpegCommand = Get-Command -Name 'ffmpeg.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -112,10 +131,6 @@ if (-not (Test-Path -LiteralPath $ffmpegPath -PathType Leaf) -and $null -eq $ffm
         }
     }
 }
-
-# Adobe の開発用設定です。他の未署名 CEP 拡張にも影響する共有設定です。
-New-Item -Path $debugRegistryPath -Force | Out-Null
-New-ItemProperty -Path $debugRegistryPath -Name 'PlayerDebugMode' -Value '1' -PropertyType String -Force | Out-Null
 
 Write-Host ''
 Write-Host 'Card Reveal をインストールしました。' -ForegroundColor Green

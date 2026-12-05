@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ExtensionManifest Version="7.0"
     ExtensionBundleId="com.cardreveal"
-    ExtensionBundleVersion="0.30.0"
+    ExtensionBundleVersion="0.30.1"
     ExtensionBundleName="Card Reveal カード演出"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <ExtensionList>
-        <Extension Id="com.cardreveal.panel" Version="0.30.0"/>
+        <Extension Id="com.cardreveal.panel" Version="0.30.1"/>
     </ExtensionList>
     <ExecutionEnvironment>
         <HostList>
@@ -36,9 +36,9 @@
                     <Type>Panel</Type>
                     <Menu>Card Reveal カード演出</Menu>
                     <Geometry>
-                        <Size><Width>1120</Width><Height>780</Height></Size>
-                        <MinSize><Width>320</Width><Height>360</Height></MinSize>
-                        <MaxSize><Width>3840</Width><Height>2160</Height></MaxSize>
+                        <Size><Height>780</Height><Width>1120</Width></Size>
+                        <MaxSize><Height>2160</Height><Width>3840</Width></MaxSize>
+                        <MinSize><Height>360</Height><Width>320</Width></MinSize>
                     </Geometry>
                 </UI>
             </DispatchInfo>
