@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.28.1', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.29.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -281,7 +281,8 @@
     if (errors.length) throw new Error(errors.join('\n'));
     return value;
   };
-  api.render = async function (project, onProgress) {
+  var exportMovie;
+  api.render = async function (project, onProgress, forceRender) {
     if (activeController) throw new Error('書き出し中です。完了またはキャンセルしてからお試しください。');
     if (activeTitleInsertion) throw new Error('テロップを挿入中です。完了してからお試しください。');
     var errors = window.CardModel.validate(project);
@@ -298,14 +299,19 @@
       var normalized = path.resolve(output).toLowerCase();
       if (project.cards.some(function (card) { return card.mediaPath && path.resolve(card.mediaPath).toLowerCase() === normalized; })) throw new Error('元の素材と同じ場所には書き出せません。別の保存先を選んでください。');
       var ffmpeg = ffmpegPath();
-      var renderer = nodeRequire(path.join(root, 'js', 'render.js'));
-      await renderer.render(project, {
+      if (!exportMovie) {
+        var renderer = nodeRequire(path.join(root, 'js', 'render.js'));
+        exportMovie = nodeRequire(path.join(root, 'js', 'recent-export.js'))(renderer.render);
+      }
+      var movie = await exportMovie(project, {
+        forceRender: !!forceRender,
+        fontsReady: function () { return !document.fonts || document.fonts.status==='loaded'; },
         ffmpegPath: ffmpeg, outputPath: output, onProgress: onProgress, signal: activeController.signal,
         createCanvas: function (width,height) { var canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; return canvas; }
       });
       try {
         await host('importRendered', [output]);
-        return { outputPath: output, imported: true };
+        return { outputPath: output, imported: true, reused: !!(movie && movie.reused) };
       } catch (error) { return { outputPath: output, imported: false, importError: error.message }; }
     } finally { activeController = null; }
   };

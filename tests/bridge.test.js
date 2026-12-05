@@ -35,6 +35,7 @@ function setup(options = {}) {
     if (name === 'url') return url;
     if (name === 'process') return { env: {}, platform: 'win32' };
     if (name === 'child_process' && options.fontScan) return {execFile:options.fontScan};
+    if (name === path.join(root, 'js', 'recent-export.js')) return render => render;
     if (name === path.join(root, 'js', 'render.js')) return {
       render: async (project, settings) => {
         rendered.push({ project, settings });

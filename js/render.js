@@ -164,20 +164,29 @@ function validate(project, outputPath) {
 }
 
 // A seek past EOF can silently draw no front media; a damaged image used with
-// an infinite image loop can repeatedly fail decoding. Check a single frame
-// without looping before encoding, using the bundled FFmpeg (no ffprobe).
+// an infinite image loop can repeatedly fail decoding. Read without looping;
+// a second frame distinguishes animated sources from a single still.
 async function checkMedia(project, options) {
   const cards = activeCards(project);
   const sources = [];
+  const checked = new Map();
   for (let index = 0; index < cards.length; index += 1) {
     const card = cards[index];
     if (!card.mediaPath) continue;
+    if (options.signal && options.signal.aborted) throw cancelled();
+    const offset = card.mediaType === 'video' ? card.mediaOffset || 0 : 0;
+    const key = JSON.stringify([card.mediaPath, card.mediaType, offset]);
+    if (checked.has(key)) {
+      sources[index] = checked.get(key);
+      continue;
+    }
     sources[index] = await new Promise(function (resolve, reject) {
-      if (options.signal && options.signal.aborted) { reject(cancelled()); return; }
       let child;
       const args = ['-hide_banner', '-nostdin', '-loglevel', 'info'];
-      if (card.mediaType === 'video' && card.mediaOffset > 0) args.push('-ss', String(card.mediaOffset));
-      args.push('-i', card.mediaPath, '-map', '0:v:0', '-vf', 'showinfo', '-frames:v', '1', '-an', '-sn', '-dn', '-progress', 'pipe:1', '-nostats', '-f', 'null', '-');
+      if (offset > 0) args.push('-ss', String(offset));
+      args.push('-i', card.mediaPath, '-map', '0:v:0', '-vf', 'showinfo=checksum=0');
+      if (card.mediaType === 'image') args.push('-vsync', '0');
+      args.push('-frames:v', card.mediaType === 'image' ? '2' : '1', '-an', '-sn', '-dn', '-progress', 'pipe:1', '-nostats', '-f', 'null', '-');
       try { child = childProcess.spawn(options.ffmpegPath || 'ffmpeg', args, { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { reject(launchFailure(error)); return; }
       let stdout = '';
       let details = '';
@@ -208,7 +217,9 @@ async function checkMedia(project, options) {
         if (options.signal) options.signal.removeEventListener('abort', abort);
         if (aborted) { reject(cancelled()); return; }
         if (code !== 0) { reject(renderFailure(project, details, '', { card: card, index: index })); return; }
-        if (!/(?:^|\n)frame=\s*[1-9]\d*(?:\r?\n|$)/.test(stdout)) {
+        const counts = stdout.match(/^frame=[ \t]*\d+\r?$/gm);
+        const frames = counts ? Number(counts[counts.length - 1].slice(6)) : 0;
+        if (!frames) {
           reject(card.mediaType === 'video' && card.mediaOffset > 0
             ? failure('MEDIA_OFFSET_OUT_OF_RANGE', cardLabel(card, index) + 'の素材の開始位置（' + card.mediaOffset + '秒）から再生できる映像がありません。開始位置を短くするか、素材を選び直してください。', details || stdout)
             : failure('MEDIA_DECODE_FAILED', cardLabel(card, index) + 'から画像・映像を読み取れません。正常に再生できる素材を選び直してください。', details || stdout));
@@ -218,9 +229,10 @@ async function checkMedia(project, options) {
           reject(failure('MEDIA_DIMENSIONS_UNKNOWN', cardLabel(card, index) + 'の画像サイズを確認できません。素材を選び直すか、別の画像・動画形式に変換してお試しください。', details));
           return;
         }
-        resolve(Object.assign(dimensions, { pixelFormat, decoder: alphaSource.webmDecoder(header) }));
+        resolve(Object.assign(dimensions, { pixelFormat, decoder: alphaSource.webmDecoder(header), singleImage: card.mediaType === 'image' && frames === 1 }));
       });
     });
+    checked.set(key, sources[index]);
   }
   return sources;
 }
@@ -278,6 +290,17 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
   return prefix + 'frame';
 }
 
+// Produce a finite stream from a prepared, stationary layer. Place this after
+// all static operations but before any time-varying dimming or motion.
+function repeatStill(project) {
+  return 'trim=end_frame=1,loop=loop=-1:size=1:start=0,settb=1/' + project.fps +
+    ',setpts=N,trim=duration=' + project.duration;
+}
+
+function isStationaryImage(card, source) {
+  return !card.mediaPath || (card.mediaType === 'image' && source && source.singleImage);
+}
+
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
   if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase') {
@@ -311,7 +334,8 @@ function buildArgs(project, outputPath, sources, assets) {
       else if (card.mediaOffset) args.push('-ss', String(card.mediaOffset));
       args.push('-i', card.mediaPath);
       const frame = mediaFrame(graph, input, prefix, width, height, project, card, reveal, sources && sources[index], back);
-      graph.push('[' + frame + ']drawbox=x=0:y=0:w=iw:h=ih:color=' + border + ':t=' + thickness + '[' + prefix + 'front]');
+      const hold = isStationaryImage(card, sources && sources[index]) ? ',' + repeatStill(project) : '';
+      graph.push('[' + frame + ']drawbox=x=0:y=0:w=iw:h=ih:color=' + border + ':t=' + thickness + hold + '[' + prefix + 'front]');
       input += 1;
     } else {
       const palette = ['0x7546b8', '0x157d8d', '0xad5c2d', '0x5374ad'];
@@ -380,22 +404,24 @@ function buildSplitArgs(project, outputPath, sources, assets) {
     const inside = '(gte(X,' + leftEdge + ')*lt(X,' + rightEdge + '))';
     // Compute static masks once, then repeat the single frame. No per-pixel
     // polygon expression is evaluated during each 60/90/120fps media frame.
-    const repeat = ',loop=loop=-1:size=1:start=0,setpts=N/(' + fps + '*TB),trim=duration=' + duration;
+    const repeat = ',' + repeatStill(project);
+    const still = isStationaryImage(card, sources && sources[index]);
+    const curve = curves[index];
+    const changingDim = curve && curve.segments.length;
     if (card.mediaPath) {
       if (card.mediaType === 'image') args.push('-loop', '1', '-framerate', String(fps));
       else if (card.mediaOffset) args.push('-ss', String(card.mediaOffset));
       if (sources && sources[index] && sources[index].decoder) args.push('-c:v',sources[index].decoder);
       args.push('-i', card.mediaPath);
       const frame = mediaFrame(graph, input, prefix, width, height, project, card, dropAt, sources && sources[index]);
-      graph.push('[' + frame + ']null[' + prefix + 'media]');
+      graph.push('[' + frame + ']' + (still && changingDim ? repeatStill(project) : 'null') + '[' + prefix + 'media]');
       input += 1;
     } else {
       const palette = ['0x7546b8', '0x157d8d', '0xad5c2d', '0x5374ad'];
       graph.push('color=c=' + palette[index] + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + duration + ',format=rgba[' + prefix + 'media]');
     }
     let layer = prefix + 'media';
-    const curve = curves[index];
-    if (curve && curve.segments.length) {
+    if (changingDim) {
       graph.push('[0:v]crop=1:1:' + index + ':0:exact=1,scale=' + width + ':' + height + ':flags=neighbor,format=gbrp[' + prefix + 'gain]');
       graph.push('[' + layer + ']split[' + prefix + 'rgbSource][' + prefix + 'dimAlphaSource]');
       graph.push('[' + prefix + 'dimAlphaSource]alphaextract[' + prefix + 'dimAlpha]');
@@ -426,6 +452,10 @@ function buildSplitArgs(project, outputPath, sources, assets) {
       graph.push('color=c=' + color(settings.borderColor, '境界線の色') + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + (1 / fps) + ',format=rgba,geq=r=\'r(X,Y)\':g=\'g(X,Y)\':b=\'b(X,Y)\':a=\'255*(' + boundary + ')\'' + repeat + '[' + prefix + 'border]');
       graph.push('[' + layer + '][' + prefix + 'border]overlay=0:0:format=auto[' + prefix + 'layer]');
       layer = prefix + 'layer';
+    }
+    if (still && !changingDim) {
+      graph.push('[' + layer + ']' + repeatStill(project) + '[' + prefix + 'held]');
+      layer = prefix + 'held';
     }
     const previous = index === 0 ? 'base' : 'out' + (index - 1);
     const progress = 'clip((t-' + dropAt + ')/' + settings.slideDuration + ',0,1)';
@@ -472,9 +502,13 @@ function buildHighlightArgs(project, outputPath, sources, assets) {
     graph.push('[borderRows]crop=' + assets.width + ':' + assets.height + ':0:0:exact=1[subjectBorder]');
     graph.push('[modeRow]crop=1:1:0:' + assets.height + ':exact=1,alphaextract,scale=' + settings.width + ':' + settings.height + ':flags=neighbor[subjectMode]');
     borderStream = 'subjectBorder';
-  } else args.push('-loop', '1', '-framerate', String(fps), '-i', assets.borderPath);
-  args.push('-loop', '1', '-framerate', String(fps), '-i', assets.maskPath);
-  graph.push('[' + maskInput + ':v]format=rgba,alphaextract[highlightMask]');
+  } else {
+    args.push('-framerate', String(fps), '-i', assets.borderPath);
+    graph.push('[' + borderStream + ']' + repeatStill(project) + '[staticBorder]');
+    borderStream = 'staticBorder';
+  }
+  args.push('-framerate', String(fps), '-i', assets.maskPath);
+  graph.push('[' + maskInput + ':v]format=rgba,alphaextract,' + repeatStill(project) + '[highlightMask]');
   if (assets.frameStream) {
     graph.push('[highlightMask][subjectMode]blend=all_mode=lighten[activeShapeMask]');
     maskStream = 'activeShapeMask';
@@ -502,7 +536,8 @@ function buildHighlightArgs(project, outputPath, sources, assets) {
   }
   const background = project.backgroundMode === 'solid' ? color(project.backgroundColor, '背景の色') : 'black@0';
   graph.push('color=c=' + background + ':s=' + project.width + 'x' + project.height + ':r=' + fps + ':d=' + duration + ',format=rgba[highlightBackground]');
-  graph.push('[highlightBackground][' + rotated + ']overlay=x=\'' + settings.x + '-overlay_w/2\':y=\'' + settings.y + '-overlay_h/2\':format=auto[highlightOutput]');
+  const hold = isStationaryImage(card, sources && sources[0]) ? ',' + repeatStill(project) : '';
+  graph.push('[highlightBackground][' + rotated + ']overlay=x=\'' + settings.x + '-overlay_w/2\':y=\'' + settings.y + '-overlay_h/2\':format=auto' + hold + '[highlightOutput]');
   args.push('-filter_complex', graph.join(';'), '-map', '[highlightOutput]', '-an', '-t', String(duration), '-r', String(fps), ...proRes4444, '-alpha_bits', '16', '-vendor', 'apl0', '-metadata:s:v:0', 'alpha_mode=1', '-progress', 'pipe:1', '-nostats', outputPath);
   return args;
 }
@@ -560,16 +595,15 @@ async function render(project, options) {
   try {
     let assets;
     if (project.mode==='pips') {
-      assets={frameStream:async function* (signal){
-        const canvas=options.createCanvas(project.width,project.height),ctx=canvas.getContext('2d',{willReadFrequently:true});
-        const scene=require('./pips');
-        for(let frame=0;frame<Math.ceil(project.duration*project.fps-1e-8);frame++){
-          if(signal.aborted) throw cancelled();
-          ctx.clearRect(0,0,canvas.width,canvas.height);scene.draw(ctx,project,frame/project.fps);
-          const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-          yield Buffer.from(pixels.buffer,pixels.byteOffset,pixels.byteLength);
-        }
-      }};
+      const pips = require('./pips-export'), held = require('./held-frames');
+      const plan = pips.framePlan(project);
+      const compact = !options.disableHeldFrames &&
+        held.worthwhile(project, plan.timeline.length-plan.draw.length, plan.timeline.length);
+      assets = {frameStream: signal => pips.frames(project,options,signal,plan,compact)};
+      if (compact) {
+        assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-pips-'));
+        Object.assign(assets, held.create(assetDirectory,project,options,plan.timeline,plan.draw.length));
+      }
     } else if (project.mode === 'showcase') {
       const frames = require('./showcase-export');
       assets = {frameStream: signal => frames(project, sources, options, signal)};
@@ -579,6 +613,14 @@ async function render(project, options) {
     } else if (project.mode === 'highlight') {
       assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-highlight-'));
       assets = await writeHighlightAssets(project, assetDirectory, sources[0], options);
+      const count = project.duration * project.fps;
+      const held = require('./held-frames');
+      if (!options.disableHeldFrames && !assets.frameStream && Number.isInteger(count) &&
+          isStationaryImage(project.cards[0],sources[0]) && held.worthwhile(project,count-1,count)) {
+        const copies=held.blockSize(count);
+        const map=Array.from({length:count},(_,i)=>i%copies);
+        Object.assign(assets,held.create(assetDirectory,project,options,map,copies));
+      }
     } else if (project.mode === 'half') {
       const curves = halfDimCurves(project);
       if (curves.some(curve => curve.segments.length)) {
@@ -594,7 +636,8 @@ async function render(project, options) {
     try {
       validate(project, options.outputPath);
       temporaryPath = path.join(path.dirname(options.outputPath), '.' + path.basename(options.outputPath) + '.' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '.mov');
-      args = buildArgs(project, temporaryPath, sources, assets);
+      args = buildArgs(project, assets && assets.compactPath || temporaryPath, sources, assets);
+      if (assets && assets.compactPath) args.splice(-1,0,'-frames:v',String(assets.uniqueCount));
     } catch (error) { reject(error); return; }
     const ffmpegPath = options.ffmpegPath || 'ffmpeg';
     if (options.signal && options.signal.aborted) { reject(cancelled()); return; }
@@ -619,7 +662,11 @@ async function render(project, options) {
       progressBuffer = lines.pop();
       lines.forEach(function (line) {
         const match = /^out_time_us=(\d+)$/.exec(line);
-        if (match && typeof options.onProgress === 'function') options.onProgress(Math.min(0.999, Number(match[1]) / 1000000 / project.duration));
+        if (match && typeof options.onProgress === 'function') {
+          const compact = assets && assets.compactPath;
+          const duration = compact ? assets.encodedDuration : project.duration;
+          options.onProgress(Math.min(compact ? .9 : .999, Number(match[1])/1000000/duration*(compact ? .9 : 1)));
+        }
       });
     });
     process.on('error', function (error) {
@@ -637,6 +684,14 @@ async function render(project, options) {
         reject(aborted ? cancelled() : (encoderError || feedError || renderFailure(project, errors, temporaryPath)));
         return;
       }
+      if (assets && assets.expand) {
+        try { await assets.expand(temporaryPath); }
+        catch (error) {
+          try { fs.unlinkSync(temporaryPath); } catch (_) {}
+          reject(error);
+          return;
+        }
+      }
       try { fs.renameSync(temporaryPath, options.outputPath); } catch (error) {
         try { fs.unlinkSync(temporaryPath); } catch (_) { /* no partial output */ }
         reject(failure('OUTPUT_SAVE_FAILED', '完成した動画を保存できません。保存先が他のアプリで開かれていないか確認するか、別の保存先を選んでください。', error.message));
@@ -646,9 +701,16 @@ async function render(project, options) {
       resolve({ outputPath: options.outputPath });
     });
     });
+  } catch (error) {
+    if (error.code !== 'HELD_FRAMES_UNSUPPORTED' || options.disableHeldFrames) throw error;
+    if (options.signal && options.signal.aborted) throw cancelled();
   } finally {
     if (assetDirectory) fs.rmSync(assetDirectory, { recursive: true, force: true });
   }
+  // Older FFmpeg builds may lack the packet timestamp filter. Retry after
+  // releasing the compact movie and assets from the first attempt.
+  if (options.onProgress) options.onProgress(0);
+  return render(project,Object.assign({},options,{disableHeldFrames:true}));
 }
 
 module.exports = { buildArgs: buildArgs, render: render };
