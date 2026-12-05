@@ -1,14 +1,16 @@
-# Card Reveal Studio v0.30.1
+# Card Reveal Studio v0.30.2
 
-Premiere Pro 2026（26.x）・Windows向けの編集支援パネルです。3枚の画像紹介・アイテム紹介・進行トラッカー・ミステリーカード紹介・カードめくり・2分割スライド・台形3分割・4分割スライド・画像の外周強調を作成し、編集済みの素材として保存できます。DiscordをイメージしたUIで、プラグイン・動画・画像を切り替えます。
+Premiere Pro 26.x・27.x・Windows向けの編集支援パネルです。3枚の画像紹介・アイテム紹介・進行トラッカー・ミステリーカード紹介・カードめくり・2分割スライド・台形3分割・4分割スライド・画像の外周強調を作成し、編集済みの素材として保存できます。DiscordをイメージしたUIで、プラグイン・動画・画像を切り替えます。
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/CardReveal-v0.30.1.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/CardReveal-v0.30.2.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → Card Reveal カード演出** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.30.1** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.30.2** を確認できます。
+
+v0.30.2 で Premiere Pro 27.x を登録対象に追加しました。
 
 v0.30.1 は、Premiere のエクステンション一覧に表示されない場合に備え、パネル登録ファイルの要素順を Adobe の定義に合わせました。更新後はインストーラーで配置済みファイルと CEP の設定を確認します。
 
@@ -207,6 +209,6 @@ v0.28.1では、8種類の演出すべてでProRes 4444のエンコードを高�
 
 `npm test` でモデル・ファイル処理・互換性・素材グループを確認します。PlaywrightとChromiumを用意して `node tests/ui-smoke.cjs`、`node tests/editing-ui-smoke.cjs`、`node tests/channels-ui-smoke.cjs`、`node tests/file-drop-ui-smoke.cjs`、`node tests/compact-layout-ui-smoke.cjs`、`node tests/performance-ui-smoke.cjs`、`node tests/alpha-outline-ui-smoke.cjs`、`node tests/quad-ui-smoke.cjs` と `node tests/half-dimming-ui-smoke.cjs` を実行できます。動画確認にはFFmpeg・ffprobeを使用します。パネル利用時にnpmの導入は不要です。
 
-画面写真はサンプル素材を使い、実際のパネルを操作して撮影したものです。Premiereの通信は模擬しています。**WindowsのインストーラーとPremiere Pro 2026実機での連携は未検証です。** [検証結果を見る](https://github.com/SuGiYaMaKaZuK/-/blob/main/検証結果.txt)
+画面写真はサンプル素材を使い、実際のパネルを操作して撮影したものです。Premiereの通信は模擬しています。**WindowsのインストーラーとPremiere Pro 26.x・27.x実機での連携は未検証です。** [検証結果を見る](https://github.com/SuGiYaMaKaZuK/-/blob/main/検証結果.txt)
 
 導入先は `%APPDATA%\Adobe\CEP\extensions\com.cardreveal.panel` です。ローカル開発版を表示するため、インストーラーはHKCUのCSXS.12 PlayerDebugModeを1にします。FFmpegは固定リリースから取得し、SHA-256を照合します。削除にはuninstall-windows.ps1を使います。

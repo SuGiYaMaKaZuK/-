@@ -136,6 +136,6 @@ Write-Host ''
 Write-Host 'Card Reveal をインストールしました。' -ForegroundColor Green
 Write-Host "保存先: $extensionPath"
 Write-Host '開発用設定: HKCU\Software\Adobe\CSXS.12\PlayerDebugMode = 1'
-Write-Host 'Premiere Pro 2026 を起動し、ウィンドウ > エクステンションから開いてください。'
+Write-Host 'Premiere Pro 26.x または 27.x を起動し、ウィンドウ > エクステンションから開いてください。'
 Write-Host 'FFmpeg がない場合は、ffmpeg.exe を拡張の bin フォルダーに置いてください。'
 Write-Host '書き出した映像はドキュメントの Card Reveal フォルダーに保存されます。'
