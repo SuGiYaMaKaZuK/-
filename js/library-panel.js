@@ -4,7 +4,10 @@
   var state,available=true,editingId=null,editingName='',opening=false,saveAs=false,managingId=null,editorBaseline=null,saveTargetId=null,updatePending=false,timelineBusy=false;
   var thumb=$('showcase-thumbnail'), demo=Lib.baseProject('showcase');
   demo.width=thumb.width;demo.height=thumb.height;CardShowcase.draw(thumb.getContext('2d'),demo,2,null);
-  var modes={showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
+  var galleryThumb=$('gallery-thumbnail'), galleryDemo=Lib.baseProject('gallery');
+  galleryThumb.getContext('2d').scale(galleryThumb.width/galleryDemo.width,galleryThumb.height/galleryDemo.height);
+  CardGallery.draw(galleryThumb.getContext('2d'),galleryDemo,3,[]);
+  var modes={gallery:{name:'3枚の画像紹介',accent:'#c6c9c4'},showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
   function text(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function status(message,error){$('status-text').textContent=message;$('status').classList.toggle('error',!!error);$('editor-status').textContent=message;$('editor-status').classList.toggle('error',!!error);}
   function mode(project){return modes[project.mode]?project.mode:'cards';}

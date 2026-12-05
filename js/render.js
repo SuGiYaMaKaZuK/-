@@ -83,7 +83,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase') {
+  if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery') {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -136,7 +136,7 @@ function validate(project, outputPath) {
   if (typeof outputPath !== 'string' || !path.isAbsolute(outputPath) || path.extname(outputPath).toLowerCase() !== '.mov') throw new Error('書き出し先は絶対パスの .mov ファイルにしてください。');
   activeCards(project).forEach(function (card, index) {
     const label = cardLabel(card, index);
-    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'showcase') {
+    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'showcase' && project.mode !== 'gallery') {
       number(card.x, label + 'のX位置', -7680, 15360);
       number(card.y, label + 'のY位置', -4320, 8640);
       number(card.dropAt, label + 'の登場時刻', 0, project.duration);
@@ -303,7 +303,7 @@ function isStationaryImage(card, source) {
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase') {
+  if (project.mode === 'mystery' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       '-an','-threads','2',...proRes4444,
@@ -604,8 +604,8 @@ async function render(project, options) {
         assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-pips-'));
         Object.assign(assets, held.create(assetDirectory,project,options,plan.timeline,plan.draw.length));
       }
-    } else if (project.mode === 'showcase') {
-      const frames = require('./showcase-export');
+    } else if (project.mode === 'showcase' || project.mode === 'gallery') {
+      const frames = project.mode==='gallery' ? require('./gallery-export') : require('./showcase-export');
       assets = {frameStream: signal => frames(project, sources, options, signal)};
     } else if (project.mode === 'mystery') {
       const frames = require('./mystery-export');

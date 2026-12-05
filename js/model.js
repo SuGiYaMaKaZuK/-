@@ -22,7 +22,10 @@
     var cards = [card(0)];
     if (mode==='showcase') cards[0].name='アイテム';
     else { cards.push(card(1)); if (mode !== 'half') cards.push(card(2)); }
-    var project = upgrade({ version: 4, width: 1920, height: 1080, fps: ['mystery','pips','showcase'].includes(mode) ? 60 : 30, duration: mode === 'showcase' ? 5 : mode === 'pips' ? 10.96 : 7, cardWidth: 320, cardHeight: 448, dropDuration: 0.8, flipDuration: 0.6, backColor: '#251b4d', borderColor: '#b9a0ff', cards: cards });
+    var project = upgrade({ version: 4, width: 1920, height: 1080, fps: ['mystery','pips','showcase','gallery'].includes(mode) ? 60 : 30, duration: mode === 'gallery' ? 6 : mode === 'showcase' ? 5 : mode === 'pips' ? 10.96 : 7, cardWidth: 320, cardHeight: 448, dropDuration: 0.8, flipDuration: 0.6, backColor: '#251b4d', borderColor: '#b9a0ff', cards: cards });
+    if (mode==='gallery') {
+      project.backgroundMode='solid'; project.backgroundColor='#101112';
+    }
     return mode ? setMode(project, mode) : project;
   }
   function highlightLayer(name,color,width,glow,offset,opacity) {
@@ -43,6 +46,12 @@
     if (project.backgroundMode === undefined) project.backgroundMode = 'transparent';
     if (project.backgroundColor === undefined) project.backgroundColor = '#10131c';
     if (project.trapezoid === undefined) project.trapezoid = { angle: 8, borderWidth: 4, borderColor: '#ffffff', slideDuration: 0.8, interval: 0.25, startAt: 0 };
+    if (project.mode==='gallery') {
+      if (project.gallery===undefined) project.gallery={footer:''};
+      if (Array.isArray(project.cards)) project.cards.slice(0,3).forEach(function(c,i){
+        if(c && typeof c==='object' && c.description===undefined) c.description=['左の説明文','中央の説明文','右の説明文'][i];
+      });
+    }
     if (project.mode==='showcase' && project.showcase===undefined) {
       project.showcase={rarity:'RARITY', name:'ITEM\nNAME', details:[1,2,3].map(function(i){return {text:'Description '+i};})};
     }
@@ -264,7 +273,7 @@
   }
   function activeCards(project) {
     if (project.mode==='pips') return [];
-    var cards = project.cards || [], count = (project.mode === 'highlight' || project.mode === 'showcase') ? 1 : project.mode === 'mystery' ? 5 : splitCount(project);
+    var cards = project.cards || [], count = (project.mode === 'highlight' || project.mode === 'showcase') ? 1 : project.mode === 'mystery' ? 5 : project.mode === 'gallery' ? 3 : splitCount(project);
     return count ? cards.slice(0,count) : cards;
   }
   function splitEnd(project) {
@@ -272,7 +281,8 @@
     return settings.startAt + (splitCount(project)-1) * settings.interval + settings.slideDuration;
   }
   function setMode(project, mode) {
-    if (['cards','half','trapezoid','quad','highlight','mystery','pips','showcase'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
+    if (['cards','half','trapezoid','quad','highlight','mystery','pips','showcase','gallery'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
+    if (mode==='gallery' && project.cards.length<3) resizeCards(project,3);
     project.mode = mode;
     upgrade(project);
     if (mode === 'mystery') {
@@ -355,8 +365,8 @@
     range(p,'cardWidth',16,3840,'カードの幅',true); range(p,'cardHeight',16,2160,'カードの高さ',true);
     range(p,'dropDuration',0.05,10,'降下時間'); range(p,'flipDuration',0.05,10,'めくり時間');
     ['backColor','borderColor'].forEach(function (key) { if (!/^#[0-9a-f]{6}$/i.test(p[key] || '')) errors.push('カードの色は6桁のカラーコードで指定してください。'); });
-    var count=splitCount(p), cardTiming=p.mode!=='showcase' && p.mode!=='pips' && !count && p.mode!=='highlight' && p.mode!=='mystery';
-    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight','mystery','pips','showcase'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
+    var count=splitCount(p), cardTiming=p.mode!=='gallery' && p.mode!=='showcase' && p.mode!=='pips' && !count && p.mode!=='highlight' && p.mode!=='mystery';
+    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight','mystery','pips','showcase','gallery'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
     if (p.backgroundMode !== undefined && p.backgroundMode !== 'transparent' && p.backgroundMode !== 'solid') errors.push('背景の種類が正しくありません。');
     if (p.backgroundColor !== undefined && !/^#[0-9a-f]{6}$/i.test(p.backgroundColor)) errors.push('背景の色は6桁のカラーコードで指定してください。');
     if (count) {
@@ -371,6 +381,12 @@
         if (!/^#[0-9a-f]{6}$/i.test(settings.borderColor || '')) errors.push('境界線の色は6桁のカラーコードで指定してください。');
         if (splitEnd(p) > p.duration + 1e-8) errors.push(count+'つの映像が登場し終わるよう、演出の長さを延ばしてください。');
       }
+    }
+    if (p.mode==='gallery') {
+      if (!p.gallery || typeof p.gallery.footer!=='string' || p.gallery.footer.length>100 || /[\r\n]/.test(p.gallery.footer) || !fonts.valid(p.gallery.footerFont)) errors.push('画面左下の説明文は1行・100文字以内で入力してください。');
+      if (!Array.isArray(p.cards) || p.cards.length<3 || !Array.from(p.cards.slice(0,3)).every(function(c){
+        return c && typeof c.description==='string' && c.description.length<=160 && c.description.split(/\r?\n/).length<=4 && fonts.valid(c.descriptionFont);
+      })) errors.push('3枚の画像枠と各説明文を確認してください。説明文は4行・160文字以内です。');
     }
     if (p.mode==='showcase') {
       var item=p.showcase;
@@ -446,7 +462,7 @@
       if (typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id) || Object.prototype.hasOwnProperty.call(ids, c.id)) errors.push(label + 'IDが空か重複しています。');
       ids[c.id] = true;
       if (typeof c.name !== 'string' || c.name.length > 100) errors.push(label + '名前は100文字以内にしてください。');
-      if (p.mode!=='showcase' && p.mode!=='mystery' && p.mode!=='pips') {
+      if (p.mode!=='gallery' && p.mode!=='showcase' && p.mode!=='mystery' && p.mode!=='pips') {
         range(c,'x',-p.width,2*p.width,label+'X位置'); range(c,'y',-p.height,2*p.height,label+'Y位置');
       }
       range(c,'dropAt',0,cardTiming ? p.duration : 120,label+'登場時刻'); range(c,'flipAt',0,cardTiming ? p.duration : 120,label+'めくる時刻');

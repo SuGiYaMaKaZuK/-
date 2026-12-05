@@ -4,10 +4,11 @@
   var Timeline=root.CardTimelineModel;if(!Timeline && typeof window==='undefined' && typeof module==='object' && module.exports)Timeline=require('./timeline-model');
   var MediaGroups=root.CardMediaGroups;if(!MediaGroups && typeof window==='undefined' && typeof module==='object' && module.exports)MediaGroups=require('./media-groups');
   var Showcase=root.CardShowcase || (typeof window==='undefined' && typeof require==='function' ? require('./showcase') : null);
-  var api=factory(Model,Timeline,MediaGroups,Showcase);
+  var Gallery=root.CardGallery || (typeof window==='undefined' && typeof require==='function' ? require('./gallery') : null);
+  var api=factory(Model,Timeline,MediaGroups,Showcase,Gallery);
   if(typeof module==='object' && module.exports)module.exports=api;
   root.CardLibrary=api;
-}(typeof window!=='undefined'?window:this,function(Model,Timeline,MediaGroups,Showcase){
+}(typeof window!=='undefined'?window:this,function(Model,Timeline,MediaGroups,Showcase,Gallery){
   'use strict';
   var key='cardReveal.library.v1',legacyKey='cardReveal.presets.v1';
   function clone(value){return JSON.parse(JSON.stringify(value));}
@@ -86,6 +87,10 @@
     if(project.mode==='showcase'){
       var box=Showcase.layout(project),size=box.size*box.scale;
       frame={width:size,height:size};
+    }
+    if(project.mode==='gallery'){
+      var art=Gallery.artSize(project);
+      frame={width:Math.max(16,art.width),height:Math.max(16,art.height)};
     }
     if(project.mode==='highlight')frame=project.highlight;
     if(project.mode==='trapezoid')frame={width:project.width/3,height:project.height};

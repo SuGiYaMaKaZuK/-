@@ -12,7 +12,7 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     return file.startsWith(root+path.sep)?route.fulfill({path:file}):route.abort();
   });
   await page.goto(base+'/index.html');await ui('#empty-open-templates').click();
-  assert.equal(await ui('#channel-template-count').textContent(),'8');
+  assert.equal(await ui('#channel-template-count').textContent(),String(await ui('[data-template-mode]').count()));
   await ui('#template-showcase').click();assert.equal(await ui('[data-media]').count(),1);
   await ui('[data-media]').click();await ui('#media-input').setInputFiles(path.join(root,'examples/media/quest.png'));
   await page.waitForFunction(()=>document.querySelector('[data-thumb] img') && !CardPanel.isMediaPending());

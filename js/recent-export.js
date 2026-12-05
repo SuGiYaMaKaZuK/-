@@ -15,7 +15,7 @@ async function stamp(file) {
 }
 
 function fontStamp(project, options) {
-  if (!['mystery','pips','showcase'].includes(project.mode)) return '';
+  if (!['mystery','pips','showcase','gallery'].includes(project.mode)) return '';
   if (options.fontsReady && !options.fontsReady()) return null;
   // Font family names alone do not identify the glyphs currently installed.
   // Sample the actual text renderer at output resolution with no external media.
@@ -29,6 +29,8 @@ function fontStamp(project, options) {
       scene.draw(ctx,project,2,[]); sample();
       ctx.clearRect(0,0,canvas.width,canvas.height);
       scene.draw(ctx,project,project.mystery.revealAt+2,[]);
+    } else if (project.mode==='gallery') {
+      require('./gallery').draw(ctx,project,project.duration*.50,[]);
     } else if (project.mode==='showcase') {
       require('./showcase').draw(ctx,project,project.duration*.5,null);
     } else {
