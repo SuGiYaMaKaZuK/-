@@ -396,7 +396,7 @@ function buildSplitArgs(project, outputPath, sources, assets) {
     const prefix = 's' + index;
     const points = polygons[index];
     const {x:left, y:top, width, height} = model.splitBounds(points);
-    const dropAt = settings.startAt + index * settings.interval;
+    const dropAt = model.splitStart(project, index);
     const leftSlope = (points[3].x - points[0].x) / height;
     const rightSlope = (points[2].x - points[1].x) / height;
     const leftEdge = '(' + (points[0].x - left) + '+(' + leftSlope + ')*Y)';

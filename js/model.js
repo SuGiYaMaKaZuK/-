@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null), root.CardFonts || (typeof require==='function' ? require('./fonts') : null));
+  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null), root.CardFonts || (typeof require==='function' ? require('./fonts') : null), root.CardMotionOrder || require('./motion-order'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardModel = api;
-}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips, fonts) {
+}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips, fonts, order) {
   'use strict';
   var serial = 0;
   var mysteryFlipDuration = 0.7;
@@ -204,7 +204,8 @@
     start = Math.max(start, Math.max.apply(null, project.cards.map(function(c) { return c.dropAt; })));
     var end = Math.max(start + (project.cards.length - 1) * interval + project.flipDuration + 1, Math.max.apply(null,project.cards.map(function(c) { return c.dropAt + project.dropDuration; })));
     if (end > 120) throw new Error('演出が120秒以内に収まるよう、開始時刻や間隔を短くしてください。');
-    project.cards.forEach(function(c, i) { c.flipAt = start + i * interval; });
+    var slots = project.sequenceByCue ? motionOrder(project) : order.preset('forward', project.cards.length);
+    slots.forEach(function(slot, i) { project.cards[slot].flipAt = start + i * interval; });
     project.duration = Math.max(project.duration, Math.ceil(end));
     return project;
   }
@@ -326,9 +327,82 @@
     var left=Math.floor(Math.min(points[0].x,points[3].x)),right=Math.ceil(Math.max(points[1].x,points[2].x));
     return {x:left,y:points[0].y,width:right-left,height:points[3].y-points[0].y};
   }
+  function splitStart(project, index) {
+    var settings = splitSettings(project);
+    return settings.startAt + order.rank(settings, index, splitCount(project)) * settings.interval;
+  }
+  function layerSlots(settings) {
+    var ids=settings.layers.map(function (layer) { return layer.id; });
+    var saved=Array.isArray(settings.layerSlotIds) ? settings.layerSlotIds : [];
+    var existing=saved.filter(function (id,i) { return ids.includes(id) && saved.indexOf(id)===i; });
+    return existing.concat(ids.filter(function (id) { return !existing.includes(id); }));
+  }
+  function motionCount(project) {
+    if (project.mode === 'highlight') return project.highlight.layers.length;
+    if (project.mode === 'cards') return project.cards.length;
+    if (project.mode === 'pips') return project.pips.count;
+    if (project.mode === 'gallery') return 3;
+    if (project.mode === 'mystery') return 5;
+    if (project.mode === 'showcase') return 6;
+    return splitCount(project);
+  }
+  function motionOrder(project) {
+    if (project.mode==='highlight') {
+      var ids=layerSlots(project.highlight);
+      return project.highlight.layers.map(function (layer) { return ids.indexOf(layer.id); });
+    }
+    var slots = order.indices(project[project.mode], motionCount(project));
+    if (project.mode === 'cards') {
+      slots.sort(function (a,b) { return project.cards[a].flipAt - project.cards[b].flipAt || a-b; });
+    }
+    return slots;
+  }
+  // Preserve manually spaced cues. Separate ties by at least a frame on explicit reordering.
+  function orderedCues(cues, fps, limit) {
+    var times = cues.slice().sort(function (a,b) { return a-b; });
+    for (var i=1; i<times.length; i++) times[i]=Math.max(times[i], times[i-1]+1/fps);
+    times[times.length-1]=Math.min(times[times.length-1], limit);
+    for (var j=times.length-2; j>=0; j--) times[j]=Math.min(times[j],times[j+1]-1/fps);
+    return times.map(function (t) { return Math.max(0, Number(t.toFixed(8))); });
+  }
+  function applyMotionOrder(project, slots) {
+    var count=motionCount(project), settings=project[project.mode];
+    if (!count || !Array.isArray(slots) || slots.length!==count ||
+        order.indices({motionOrder:slots},count).some(function (n,i) { return n!==slots[i]; }))
+      throw new Error('すべての項目を一度ずつ選んでください。');
+    if (project.mode==='highlight') {
+      var ids=layerSlots(settings), layers=settings.layers.slice();
+      settings.layerSlotIds=ids;
+      settings.layers=slots.map(function (slot) { return layers.find(function (layer) { return layer.id===ids[slot]; }); });
+      return;
+    }
+    if (project.mode==='cards') {
+      var drops=orderedCues(project.cards.map(function (c) { return c.dropAt; }),project.fps,120-project.dropDuration);
+      var flips=orderedCues(project.cards.map(function (c) { return c.flipAt; }),project.fps,120-project.flipDuration);
+      slots.forEach(function (slot,i) {
+        project.cards[slot].dropAt=Math.min(drops[i],flips[i]);
+        project.cards[slot].flipAt=flips[i];
+      });
+      project.duration=Math.max(project.duration,Math.min(120,Math.max(drops[count-1]+project.dropDuration,flips[count-1]+project.flipDuration)));
+      project.sequenceByCue=true;
+      return;
+    }
+    settings.motionOrder=slots.slice();
+    if (project.mode==='mystery') {
+      var times=orderedCues(mysteryOpenTimes(settings), project.fps,120-.5-mysteryFlipDuration);
+      slots.forEach(function (slot,i) { settings.openAt[slot]=times[i]; });
+      settings.revealAt=Math.max(settings.revealAt,firstShowcaseTime(settings));
+      project.duration=Math.max(project.duration,settings.revealAt+.5);
+    }
+    if (splitCount(project) && settings.interval===0) {
+      settings.interval=.25;
+      settings.startAt=Math.min(settings.startAt,120-settings.slideDuration-(count-1)*settings.interval);
+      project.duration=Math.max(project.duration,splitEnd(project));
+    }
+  }
   function splitPose(project, index, t, polygon) {
     var options = splitSettings(project) || { slideDuration:0.8, interval:0.25, startAt:0 };
-    var dropAt = options.startAt + index * options.interval;
+    var dropAt = splitStart(project, index);
     var p = clamp((t - dropAt) / options.slideDuration, 0, 1);
     var item = project.cards[index];
     var panel = polygon || splitPolygons(project)[index];
@@ -477,5 +551,5 @@
     });
     return errors;
   }
-  return { mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
+  return { layerSlots:layerSlots, motionOrder:motionOrder, applyMotionOrder:applyMotionOrder, splitStart:splitStart, mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
 }));

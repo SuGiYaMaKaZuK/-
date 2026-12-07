@@ -37,3 +37,8 @@
 @media(max-width:880px){.stage-panel{overflow:visible}.preview-panel{flex:none;min-height:0}.preview-stage{flex:none;height:280px;min-height:0}}
 
 .alpha-outline-option{display:flex;align-items:center;gap:6px;margin:0 0 6px;cursor:pointer}.alpha-outline-option input[type=checkbox]{flex:none;width:auto;margin:0}
+
+#motion-order .order-buttons { display:flex; flex-wrap:wrap; gap:4px; }
+#motion-order .order-buttons[hidden], #motion-order[hidden] { display:none; }
+#motion-order button { min-height:28px; max-width:100%; overflow-wrap:anywhere; }
+#order-summary { margin:6px 0; overflow-wrap:anywhere; }

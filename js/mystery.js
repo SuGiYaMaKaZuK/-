@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory(root.CardModel || require('./model'), root.CardFonts || require('./fonts'));
+  var api = factory(root.CardModel || require('./model'), root.CardFonts || require('./fonts'), root.CardMotionOrder || require('./motion-order'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardMystery = api;
-}(typeof window === 'undefined' ? this : window, function (model, fonts) {
+}(typeof window === 'undefined' ? this : window, function (model, fonts, order) {
   'use strict';
   var font = '"Yu Gothic UI","Meiryo","Noto Sans CJK JP",sans-serif';
   var gemColors = ['#ff9468', '#8cdac3', '#beb0ff', '#68ccff', '#ffd176'];
@@ -22,7 +22,7 @@
   }
   function landingTime(index) { return .84+index*.12; }
   function pose(p,i,t,box) {
-    var cue=start(p,i), end=Math.min(cue,landingTime(i)), begin=Math.max(0,end-.84);
+    var cue=start(p,i), end=Math.min(cue,landingTime(order.rank(p.mystery,i,5))), begin=Math.max(0,end-.84);
     var entry=end===begin ? 1 : ease((t-begin)/(end-begin));
     var turn=smooth((t-cue)/model.mysteryFlipDuration);
     var tilt=Math.sin(Math.PI*turn);
@@ -139,7 +139,7 @@
   function drawBoard(c,p,t,images,slots,movingItem) {
     backdrop(c,p.width,p.height,'#14111a','#390e1a');
     c.save();
-    drawArrows(c,slots,t);
+    drawArrows(c,order.indices(p.mystery,5).map(function (i) { return slots[i]; }),t);
     slots.forEach(function (box,i) {
       var at=pose(p,i,t,box), cw=box.w,ch=box.h;
       if (!at.opacity) return;

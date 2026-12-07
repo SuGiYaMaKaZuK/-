@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory(root.CardFonts || require('./fonts'));
+  var api = factory(root.CardFonts || require('./fonts'), root.CardMotionOrder || require('./motion-order'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardShowcase = api;
-}(typeof window === 'undefined' ? this : window, function (fonts) {
+}(typeof window === 'undefined' ? this : window, function (fonts, order) {
   'use strict';
   function ease(value) {
     var t = Math.max(0, Math.min(1, value));
@@ -116,13 +116,15 @@
     }
     paint(4,'#14051c');paint(0,grad);
   }
+  var cues=[0,.31,.57,.61,.89,1.17];
+  function cue(settings,index) { return cues[order.rank(settings,index,cues.length)]; }
   function drawText(c,box,s,time) {
     c.save();c.translate(box.textX,box.textY);c.textAlign='left';c.textBaseline='top';
-    var reveal=ease((time-.31)/.4);
+    var reveal=ease((time-cue(s,1))/.4);
     c.save();c.globalAlpha*=reveal;c.translate((1-reveal)*-16,-(1-reveal)*5);
     var lines=s.name.split(/\r?\n/), size=Math.min(46,97/Math.max(1,lines.length));
     lines.forEach(function(line,i){titleLine(c,line,s.nameFont,box.textWidth,29+i*(size+4),size);});c.restore();
-    var badge=ease((time-.57)/.31);
+    var badge=ease((time-cue(s,2))/.31);
     if(s.rarity && badge>0){
       c.save();c.globalAlpha*=badge;c.font='900 17px '+fonts.family(s.rarityFont,'"Courier New",monospace');
       var bw=Math.min(box.textWidth,c.measureText(s.rarity).width+14);
@@ -130,7 +132,7 @@
       c.fillStyle='#28102e';c.textBaseline='middle';c.fillText(s.rarity,7,10,bw-12);c.restore();
     }
     s.details.forEach(function(row,i){
-      var a=ease((time-.61-i*.28)/.28);if(!row.text || a===0)return;
+      var a=ease((time-cue(s,3+i))/.28);if(!row.text || a===0)return;
       var y=169+i*33, dx=(1-a)*-10;
       c.save();c.translate(dx,y);c.globalAlpha*=a;c.fillStyle='#ffc642';c.beginPath();diamond(c,6,6,6,7);c.fill();
       c.fillStyle='#fbf3ff';c.textBaseline='middle';c.font='18px '+fonts.family(row.font,'"Yu Gothic UI","Meiryo",sans-serif');
@@ -167,7 +169,8 @@
       c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(backdrop,0,0);c.restore();
     } else paintBackdrop(c,w,h);
     drawDiamonds(c,w,h,time);
-    drawItem(c,box,p.cards[0],source,time);
+    var itemTime=time-cue(p.showcase,0);
+    if (itemTime>=0) drawItem(c,box,p.cards[0],source,itemTime);
     drawText(c,box,p.showcase,time);
     c.restore();
   }

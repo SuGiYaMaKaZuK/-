@@ -1,14 +1,14 @@
 (function (root, factory) {
-  var api = factory(root.CardFonts || require('./fonts'));
+  var api = factory(root.CardFonts || require('./fonts'), root.CardMotionOrder || require('./motion-order'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardGallery = api;
-}(typeof window === 'undefined' ? this : window, function (fonts) {
+}(typeof window === 'undefined' ? this : window, function (fonts, order) {
   'use strict';
   // Design coordinates match a 16:9 stage; the board always fits as a unit.
   var W = 900, H = 506, cardW = 210, cardH = 341;
   var art = {x:12, y:30, width:186, height:168};
   function smooth(t) { t = Math.min(1, Math.max(0, t)); return t*t*(3-2*t); }
-  function start(p, i) { return i === 0 ? 0 : (.40 + (i-1)*.54)*p.duration/6; }
+  function start(p, i) { var rank=order.rank(p.gallery,i,3); return rank === 0 ? 0 : (.40 + (rank-1)*.54)*p.duration/6; }
   var zoomEnd=4, exitDuration=.30;
   function exitStart(i) { return 4.87+i*.20; }
   // In these intervals the complete board, including its camera, is stationary.
@@ -23,8 +23,9 @@
   }
   function pose(p, time, i) {
     var t = time*6/p.duration;
-    var enter = i===0 ? 1 : smooth((time-start(p,i))*6/p.duration/.31);
-    var exit = smooth((t-exitStart(i))/exitDuration);
+    var rank = order.rank(p.gallery,i,3);
+    var enter = rank===0 ? 1 : smooth((time-start(p,i))*6/p.duration/.31);
+    var exit = smooth((t-exitStart(rank))/exitDuration);
     return {x:228+i*245, y:(i===1?282:225)+19*(1-enter)-8*exit,
       scale:.82+.18*enter-.20*exit, alpha:enter*(1-exit)};
   }

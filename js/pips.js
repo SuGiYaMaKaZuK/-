@@ -1,8 +1,8 @@
 (function(root,factory){
-  var api=factory(root.CardFonts || require('./fonts'));
+  var api=factory(root.CardFonts || require('./fonts'), root.CardMotionOrder || require('./motion-order'));
   if(typeof module==='object' && module.exports) module.exports=api;
   root.CardPips=api;
-}(typeof window!=='undefined'?window:this,function(fonts){
+}(typeof window!=='undefined'?window:this,function(fonts, order){
   'use strict';
   function defaultLabels(){
     return Array.from({length:12},function(_,i){return {text:'P'+(i+1)};});
@@ -12,8 +12,9 @@
   }
   function cycle(s){return 1.32+(s.count-1)*s.interval+1.75;}
   function phase(s,time,index){
-    var age=Math.max(0,time)%cycle(s)-1.32-index*s.interval;
-    var fill=index===0 ? 1 : Math.min(1,Math.max(0,age/.12));
+    var rank=order.rank(s,index,s.count);
+    var age=Math.max(0,time)%cycle(s)-1.32-rank*s.interval;
+    var fill=rank===0 ? 1 : Math.min(1,Math.max(0,age/.12));
     var pulse=Math.min(1,Math.max(0,(age-.07)/.25));
     return {fill:fill,pulse:pulse,glow:age>.07 && age<.83 ? Math.min(1,(age-.07)/.12)*(1-(age-.07)/.76) : 0};
   }

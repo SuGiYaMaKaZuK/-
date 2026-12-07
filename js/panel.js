@@ -41,6 +41,70 @@
     if(project.mode!=='quad')return ['左','中央','右'];
     return project.quad.layout==='grid'?['左上','右上','左下','右下']:['左端','中央左','中央右','右端'];
   }
+  var orderDraft=null;
+  function orderLabels() {
+    if (isSplit() || isGallery()) return splitLabels();
+    if (isShowcase()) return ['画像・動画','名前','レアリティ','説明1','説明2','説明3'];
+    if (isHighlight()) return Model.layerSlots(project.highlight).map(function (id) {
+      return project.highlight.layers.find(function (layer) { return layer.id===id; }).name;
+    });
+    var count=project.mode==='pips' ? project.pips.count : Model.activeCards(project).length;
+    return Array.from({length:count},function (_,i) { return String(i+1); });
+  }
+  function splitOrderText() {
+    var labels=splitLabels();
+    return Model.motionOrder(project).map(function (i) { return labels[i]; }).join(' → ');
+  }
+  function syncOrder() {
+    var labels=orderLabels(), current=Model.motionOrder(project);
+    $('motion-order').hidden=current.length<2;
+    if (orderDraft && (orderDraft.project!==project || orderDraft.mode!==project.mode ||
+        orderDraft.labels!==JSON.stringify(labels))) orderDraft=null;
+    $('motion-order-title').textContent=isHighlight()?'枠の重なり順（奥から手前）':'動く順番';
+    $('order-custom').textContent=orderDraft?'キャンセル':'自由指定';
+    $('order-custom').setAttribute('aria-expanded',String(!!orderDraft));
+    var slots=$('order-slots');
+    slots.hidden=!orderDraft;
+    slots.textContent='';
+    if (orderDraft) {
+      labels.forEach(function (label,i) {
+        var button=document.createElement('button');
+        button.type='button'; button.dataset.orderSlot=i; button.textContent=label;
+        button.disabled=orderDraft.slots.includes(i); slots.appendChild(button);
+      });
+    }
+    var display=orderDraft ? orderDraft.slots : current;
+    var summary=display.map(function (i) { return labels[i]; }).join(' → ');
+    $('order-summary').textContent=orderDraft ?
+      (summary ? summary+' ／ ' : '')+(display.length+1)+'番目を選択' : summary;
+  }
+  function applyOrder(slots) {
+    Model.applyMotionOrder(project,slots);
+    orderDraft=null; setPlaying(false); restartOnPlay=true;
+    edited(null); syncSettings();
+    status(isHighlight()?'枠の重なり順を変更しました。':'動く順番を変更しました。▶ で最初から確認できます。');
+  }
+  $('motion-order').addEventListener('click',function (event) {
+    var button=event.target.closest('button');
+    if (!button || renderBusy) return;
+    var labels=orderLabels();
+    if (button.dataset.order) {
+      applyOrder(CardMotionOrder.preset(button.dataset.order,labels.length));
+    } else if (button.id==='order-custom') {
+      orderDraft=orderDraft ? null : {project:project,mode:project.mode,labels:JSON.stringify(labels),slots:[]};
+      syncOrder();
+    } else if (orderDraft && button.dataset.orderSlot!==undefined) {
+      var index=Number(button.dataset.orderSlot);
+      if (!orderDraft.slots.includes(index)) orderDraft.slots.push(index);
+      if (orderDraft.slots.length===labels.length) applyOrder(orderDraft.slots);
+      else {
+        syncOrder();
+        var next=$('order-slots').querySelector('button:not(:disabled)');
+        if (next) next.focus();
+      }
+    }
+  });
+  $('editor-dialog').addEventListener('close',function () { orderDraft=null; syncOrder(); });
   function activeCards(){return Model.activeCards(project);}
   function cardByID(id){return project.cards.find(function(c){return c.id===id;});}
   function releaseMedia(id){var item=media[id];if(!item)return;if(item.alphaController)item.alphaController.abort();if(item.el.tagName==='VIDEO'){item.el.pause();item.el.removeAttribute('src');item.el.load();}delete media[id];}
@@ -88,7 +152,7 @@
     var c=cardByID(selected);if(!c)return;var i=project.cards.indexOf(c);
     $('detach-card-media').hidden=!c.mediaPath && !media[c.id];
     $('selected-name').textContent=isShowcase()?c.name:(isHighlight()?'強調する素材':(isSplit()?splitLabels()[i]+'のパネル':(i+1)+'.'))+' '+c.name;
-    $('selected-fields').innerHTML=isMystery() || isShowcase() || isGallery()?'':isHighlight()?'<p class="field-help">画像・動画全体の外周だけに、色と光の枠を重ねます。</p>':(isSplit()?'<p class="field-help">'+splitLabels().join(' → ')+'の順に降りてきます。速さと間隔は「設定」で調整できます。</p>':'<div class="field-grid">'+field(c,'dropAt','上から登場する時刻 (秒)',.1,0)+field(c,'flipAt','めくり始める時刻 (秒)',.1,0)+'</div><p class="field-help">演出が始まってからの秒数です。プレビューの再生バーで時刻を確認できます。</p>');
+    $('selected-fields').innerHTML=isMystery() || isShowcase() || isGallery()?'':isHighlight()?'<p class="field-help">画像・動画全体の外周だけに、色と光の枠を重ねます。</p>':(isSplit()?'<p class="field-help">'+splitOrderText()+'の順に降りてきます。速さと間隔は「設定」で調整できます。</p>':'<div class="field-grid">'+field(c,'dropAt','上から登場する時刻 (秒)',.1,0)+field(c,'flipAt','めくり始める時刻 (秒)',.1,0)+'</div><p class="field-help">演出が始まってからの秒数です。プレビューの再生バーで時刻を確認できます。</p>');
     $('selected-details').innerHTML=(isSplit() || isHighlight() || isMystery() || isShowcase() || isGallery()?'':field(c,'x','カード全体の横の位置 (px)',1)+field(c,'y','カード全体の縦の位置 (px)',1))+field(c,'mediaOffset','動画の再生開始位置 (秒)',.1,0);
     document.querySelector('#card-details summary').textContent=isSplit() || isHighlight() || isMystery() || isShowcase() || isGallery()?'動画の再生開始位置を調整':'カード全体の位置・動画の詳細';
     syncMediaControls();
@@ -204,7 +268,7 @@
     var mode=project.mode || 'cards';document.body.dataset.mode=mode;
     document.querySelectorAll('[data-mode-only]').forEach(function(el){el.hidden=el.dataset.modeOnly.split(' ').indexOf(mode)<0;});
     document.querySelectorAll('[data-mode-value]').forEach(function(button){var active=button.dataset.modeValue===mode;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;});
-    var count=Model.splitCount(project),order=splitLabels().join(' → ');
+    var count=Model.splitCount(project),order=count?splitOrderText():'';
     $('split-settings-title').textContent=count+'分割の形と動き';
     $('split-angle-field').hidden=mode==='half' || (mode==='quad' && project.quad.layout==='grid');
     $('split-order-hint').textContent=order+'の順に、画面の上から降りてきます。';
@@ -388,7 +452,7 @@
     edited();syncSettings();
   });
   function syncSettings(){
-    syncMode();document.querySelectorAll('[data-setting]').forEach(function(input){var value=project[input.dataset.setting];if(input.dataset.setting==='fps' && !Array.from(input.options).some(function(o){return Number(o.value)===value;})){var option=document.createElement('option');option.value=value;option.textContent=value+' fps';input.appendChild(option);}input.value=value;});
+    syncMode();syncOrder();document.querySelectorAll('[data-setting]').forEach(function(input){var value=project[input.dataset.setting];if(input.dataset.setting==='fps' && !Array.from(input.options).some(function(o){return Number(o.value)===value;})){var option=document.createElement('option');option.value=value;option.textContent=value+' fps';input.appendChild(option);}input.value=value;});
     $('output-preset').value=project.width===1920 && project.height===1080?'landscape':(project.width===1080 && project.height===1920?'portrait':'custom');$('scrub').max=project.duration;currentTime=Math.min(currentTime,project.duration);$('scrub').value=currentTime;$('total-time').textContent=Number(project.duration).toFixed(2);$('canvas-size').textContent=project.width+' × '+project.height;canvas.width=Math.min(1600,project.width);canvas.height=Math.round(canvas.width*project.height/project.width);renderCards();renderEditor();fitPreview();draw();
   }
   document.querySelectorAll('[data-setting]').forEach(function(input){input.addEventListener('change',function(){if(renderBusy)return;var key=input.dataset.setting;if(input.type==='color')project[key]=input.value;else{var value=number(input.value,project[key]);if(input.hasAttribute('min'))value=Math.max(Number(input.min),value);if(input.hasAttribute('max'))value=Math.min(Number(input.max),value);if(['width','height','fps','cardWidth','cardHeight'].indexOf(key)>=0)value=Math.round(value);if(key==='width' || key==='height')value=Math.round(value/2)*2;project[key]=value;
@@ -407,6 +471,7 @@
   function manageVideo(item,pose){var video=item.el,duration=Number.isFinite(video.duration)?video.duration:0,target=Math.max(0,Math.min(pose.mediaTime || 0,Math.max(0,duration-.04)));if(!video.seeking && Math.abs(video.currentTime-target)>(playing?.2:.02)){try{video.currentTime=target;}catch(ignore){}}if(playing && pose.visible && pose.front && target<duration-.05){if(video.paused)video.play().catch(function(){});}else if(!video.paused)video.pause();}
   function selectedLayerValue(){return project.highlight.layers.find(function(layer){return layer.id===selectedLayer;});}
   function renderLayers(except){
+    syncOrder();
     if(!isHighlight())return;var layers=project.highlight.layers;
     if(!selectedLayerValue())selectedLayer=layers.length?layers[layers.length-1].id:null;
     $('layer-list').innerHTML=layers.length?layers.map(function(layer,i){return '<div class="layer-row'+(layer.id===selectedLayer?' selected':'')+'" data-layer-select="'+text(layer.id)+'" tabindex="0"><input type="checkbox" data-layer-enabled="'+text(layer.id)+'" aria-label="'+text(layer.name)+'を表示"'+(layer.enabled?' checked':'')+'><span class="layer-swatch" data-layer-swatch="'+i+'"></span><span class="layer-name">'+text(layer.name)+'</span><button data-layer-move="'+i+'" data-direction="-1" title="ひとつ奥へ" aria-label="'+text(layer.name)+'を奥へ"'+(i===0?' disabled':'')+'>↑</button><button data-layer-move="'+i+'" data-direction="1" title="ひとつ手前へ" aria-label="'+text(layer.name)+'を手前へ"'+(i===layers.length-1?' disabled':'')+'>↓</button><button data-layer-delete="'+i+'" title="枠を削除" aria-label="'+text(layer.name)+'を削除">×</button></div>';}).join(''):'<p class="empty-layers">枠はありません。「枠を追加」で重ねられます。</p>';
