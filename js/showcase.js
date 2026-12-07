@@ -126,6 +126,30 @@
   }
   var cues=[0,.31,.57,.61,.89,1.17];
   function cue(settings,index) { return cues[order.rank(settings,index,cues.length)]; }
+  function drawDetails(c,box,s,time) {
+    var top=169, step=24, next=0, bottom=0;
+    // Reserve each description's space before its animation starts.
+    var rows=s.details.map(function (row) {
+      var lines=row.text.trim() ? row.text.split(/\r\n|[\r\n]/) : [''], y=next;
+      next+=33+(lines.length-1)*step;
+      if (row.text.trim()) bottom=next-10;
+      return {lines:lines,y:y};
+    });
+    var scale=bottom ? Math.min(1,(box.height-box.textY-top-10)/bottom) : 1;
+    s.details.forEach(function (row,i) {
+      var alpha=ease((time-cue(s,3+i))/.28);
+      if (!row.text.trim() || alpha===0) return;
+      var block=rows[i], family=fonts.textFamily(row.font,row.text,'"Yu Gothic UI","Meiryo",sans-serif');
+      c.save();c.translate((1-alpha)*-10,top+block.y*scale);c.scale(scale,scale);c.globalAlpha*=alpha;
+      c.fillStyle='#ffc642';c.beginPath();diamond(c,6,6,6,7);c.fill();
+      // Fit the widest line. One description keeps one type size on every line.
+      var available=box.textWidth/scale-23, size=18;
+      block.lines.forEach(function (line) {size=fonts.fit(c,line,'normal',size,family,available);});
+      c.fillStyle='#fbf3ff';c.textBaseline='middle';
+      block.lines.forEach(function (line,j) {if(line)c.fillText(line,23,7+j*step);});
+      c.restore();
+    });
+  }
   function drawText(c,box,s,time) {
     c.save();c.translate(box.textX,box.textY);c.textAlign='left';c.textBaseline='top';
     var reveal=ease((time-cue(s,1))/.4);
@@ -139,13 +163,8 @@
       c.fillStyle='#ffc33f';c.fillRect(0,0,bw,20);
       c.fillStyle='#28102e';c.textBaseline='middle';c.fillText(s.rarity,7,10);c.restore();
     }
-    s.details.forEach(function(row,i){
-      var a=ease((time-cue(s,3+i))/.28);if(!row.text || a===0)return;
-      var y=169+i*33, dx=(1-a)*-10;
-      c.save();c.translate(dx,y);c.globalAlpha*=a;c.fillStyle='#ffc642';c.beginPath();diamond(c,6,6,6,7);c.fill();
-      c.fillStyle='#fbf3ff';c.textBaseline='middle';fonts.fit(c,row.text,'normal',18,fonts.textFamily(row.font,row.text,'"Yu Gothic UI","Meiryo",sans-serif'),box.textWidth-23);
-      c.fillText(row.text,23,7);c.restore();
-    });c.restore();
+    drawDetails(c,box,s,time);
+    c.restore();
   }
   function renderBackdrop(p,createCanvas) {
     var box=layout(p),canvas=createCanvas(p.width,p.height);

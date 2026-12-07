@@ -23,9 +23,14 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     await ui('[data-showcase-row="'+i+'"][data-row-field=text]').fill(i===1?'':'説明'+(i+1));
     await ui('[data-showcase-row="'+i+'"][data-row-field=font]').fill(i===2?'Yu Mincho':'Meiryo');
   }
+  const detail=ui('[data-showcase-row="0"][data-row-field=text]');
+  await detail.focus();await detail.press('End');await detail.press('Enter');await detail.press('Enter');
+  await page.keyboard.insertText('次の段落');
+  assert.equal(await detail.inputValue(),'説明1\n\n次の段落');
   await page.keyboard.press('Control+s');await ui('#preset-name').fill('結晶の紹介');await ui('#save-dialog [type=submit]').click();
   await page.reload();await ui('[data-open-preset]').first().click();await ui('#tab-settings').click();
   for(const [key,value] of Object.entries(settings))assert.equal(await ui('[data-showcase="'+key+'"]').inputValue(),value);
+  assert.equal(await detail.inputValue(),'説明1\n\n次の段落');
   assert.equal(await ui('[data-showcase-row="1"][data-row-field=text]').inputValue(),'');
   assert.equal(await ui('[data-showcase-row="2"][data-row-field=font]').inputValue(),'Yu Mincho');
   assert.deepEqual(errors,[]);console.log('Showcase compact panel: template count, media selection, text, fonts, save and reopen checked.');
