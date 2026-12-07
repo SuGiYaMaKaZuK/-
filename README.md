@@ -1,14 +1,16 @@
-# Card Reveal Studio v0.31.0
+# NOLAB-kid v0.32.0
 
 Premiere Pro 26.x・27.x・Windows向けの編集支援パネルです。3枚の画像紹介・アイテム紹介・進行トラッカー・ミステリーカード紹介・カードめくり・2分割スライド・台形3分割・4分割スライド・画像の外周強調を作成し、編集済みの素材として保存できます。DiscordをイメージしたUIで、プラグイン・動画・画像を切り替えます。
 
+旧名は Card Reveal Studio です。v0.32.0 は同じ拡張として上書き更新され、保存した演出・素材・グループを引き継ぎます。
+
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/CardReveal-v0.31.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.32.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
-4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → Card Reveal カード演出** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.31.0** を確認できます。
+4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.32.0** を確認できます。
 
 v0.30.2 で Premiere Pro 27.x を登録対象に追加しました。
 

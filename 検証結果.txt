@@ -1,4 +1,4 @@
-Card Reveal Studio v0.31.0 検証結果
+NOLAB-kid v0.32.0 検証結果
 
 環境：Linux / Node.js 24 / FFmpeg 7.1.5 / Chromium (headless)
 

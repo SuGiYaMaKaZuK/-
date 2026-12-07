@@ -11,7 +11,7 @@ if ([string]::IsNullOrWhiteSpace($env:APPDATA)) {
 
 $extensionPath = Join-Path $env:APPDATA 'Adobe\CEP\extensions\com.cardreveal.panel'
 if (-not (Test-Path -LiteralPath $extensionPath -PathType Container)) {
-    Write-Host 'Card Reveal のインストール先は見つかりませんでした。'
+    Write-Host 'NOLAB-kid のインストール先は見つかりませんでした。'
     exit 0
 }
 
@@ -24,17 +24,17 @@ if ($premiereProcesses.Count -gt 0) {
 
 $manifestPath = Join-Path $extensionPath 'CSXS\manifest.xml'
 if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
-    throw 'Card Reveal の manifest.xml を確認できないため削除を中止しました。'
+    throw 'NOLAB-kid の manifest.xml を確認できないため削除を中止しました。'
 }
 [xml]$manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8
 $panelIds = @($manifest.ExtensionManifest.ExtensionList.Extension | ForEach-Object { $_.Id })
 if ('com.cardreveal.panel' -notin $panelIds) {
-    throw '対象が Card Reveal ではないため削除を中止しました。'
+    throw '対象が NOLAB-kid ではないため削除を中止しました。'
 }
 
 # このスクリプト自体がインストール先にある場合も、実行中の位置を外へ移して削除します。
 Set-Location -LiteralPath ([IO.Path]::GetTempPath())
 Remove-Item -LiteralPath $extensionPath -Recurse -Force
-Write-Host 'Card Reveal をアンインストールしました。' -ForegroundColor Green
+Write-Host 'NOLAB-kid をアンインストールしました。' -ForegroundColor Green
 Write-Host 'ドキュメント内の出力映像と元の画像・動画は保持しています。'
 Write-Host '他の拡張への影響を避けるため、共有の PlayerDebugMode 設定は変更していません。'

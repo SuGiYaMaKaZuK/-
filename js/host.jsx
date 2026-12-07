@@ -85,7 +85,7 @@ var CardReveal = (function () {
             try { return selected(File.openDialog('カード設定を読み込み', 'JSON:*.json', false)); } catch(e) { return error(e); }
         },
         pickOutput: function () {
-            try { return selected(new File(defaultFolder().fsName + '/card-reveal-' + new Date().getTime() + '.mov').saveDlg('透過動画の保存先', 'QuickTime Movie:*.mov')); } catch(e) { return error(e); }
+            try { return selected(new File(defaultFolder().fsName + '/NOLAB-kid-' + new Date().getTime() + '.mov').saveDlg('透過動画の保存先', 'QuickTime Movie:*.mov')); } catch(e) { return error(e); }
         },
         revealOutput: function (filePath) {
             try {

@@ -1,4 +1,4 @@
-﻿Card Reveal Studio v0.31.0 使い方
+﻿NOLAB-kid v0.32.0 使い方
 
 更新
 Premiere Proを終了し、ZIPを右クリックして「すべて展開」を選びます。
