@@ -77,7 +77,7 @@
     var result=[];
     text.replace(/\r\n?/g,'\n').split('\n').forEach(function(paragraph){
       var line='';
-      for (var ch of Array.from(paragraph)) {
+      for (var ch of Array.from(paragraph.normalize('NFC'))) {
         if(line && c.measureText(line+ch).width>width) {
           var space=line.lastIndexOf(' ');
           if(space>0){result.push(line.slice(0,space));line=line.slice(space+1);}

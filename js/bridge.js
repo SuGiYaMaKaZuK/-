@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.33.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.33.1', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -73,8 +73,11 @@
     if (nodeProcess.platform !== 'win32') return Promise.resolve([]);
     // WPF includes per-user fonts and localized family names. Keep the scan off the UI thread.
     var command = '[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); ' +
-      'Add-Type -AssemblyName PresentationCore; [Windows.Media.Fonts]::SystemFontFamilies | ' +
-      'ForEach-Object { $_.FamilyNames.Values } | Sort-Object -Unique';
+      '$names = @(try { Add-Type -AssemblyName PresentationCore -ErrorAction Stop; ' +
+      '[Windows.Media.Fonts]::SystemFontFamilies | ForEach-Object { $_.Source; $_.FamilyNames.Values } } catch {}); ' +
+      'if (!$names.Count) { Add-Type -AssemblyName System.Drawing; ' +
+      '$names = (New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object { $_.Name } }; ' +
+      '$names | Sort-Object -Unique';
     var executable = path.join(nodeProcess.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     return new Promise(function (resolve) {
       nodeRequire('child_process').execFile(executable, ['-NoProfile', '-NonInteractive', '-Command', command],

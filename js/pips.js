@@ -24,8 +24,8 @@
     if(p.backgroundMode==='solid'){c.fillStyle=p.backgroundColor;c.fillRect(0,0,p.width,p.height);}
     c.translate(p.width/2,p.height/2);c.scale(unit,unit);
     c.textAlign='center';c.textBaseline='middle';c.fillStyle='#f5f5f5';
-    c.font='500 24px '+fonts.family(s.titleFont,'"Arial Narrow","Yu Gothic UI",sans-serif');c.fillText(s.title,0,-37,760);
-    c.fillStyle='#c4c4c4';c.font='10px '+fonts.family(s.subtitleFont,'"Courier New","Meiryo",monospace');c.fillText(s.subtitle,0,-11,700);
+    fonts.fit(c,s.title,'500',24,fonts.textFamily(s.titleFont,s.title,'"Arial Narrow","Yu Gothic UI",sans-serif'),760);c.fillText(s.title,0,-37);
+    c.fillStyle='#c4c4c4';fonts.fit(c,s.subtitle,'normal',10,fonts.textFamily(s.subtitleFont,s.subtitle,'"Courier New","Meiryo",monospace'),700);c.fillText(s.subtitle,0,-11);
     c.translate(0,58);
     var fit=Math.min(1,770/(s.count*75-25));
     c.scale(fit,fit);var left=-(s.count-1)*75/2;
@@ -39,8 +39,9 @@
       }
       var size=50*at.fill;if(size){c.fillStyle=s.color;c.fillRect(x-size/2,-size/2,size,size);}
       var label=s.labels && s.labels[i];
-      c.fillStyle='#dedede';c.font='bold 16px '+fonts.family(label && label.font,'Arial,sans-serif');
-      c.fillText(label ? label.text : 'P'+(i+1),x,-36,69);
+      c.fillStyle='#dedede';var value=label ? label.text : 'P'+(i+1);
+      fonts.fit(c,value,'bold',16,fonts.textFamily(label && label.font,value,'Arial,sans-serif'),69);
+      c.fillText(value,x,-36);
     }
     c.restore();
   }

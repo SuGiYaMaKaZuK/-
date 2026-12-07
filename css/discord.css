@@ -479,8 +479,20 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
 @media(min-width:881px){body[data-mode="pips"] #editor-dialog .workspace{grid-template-columns:minmax(0,1fr) minmax(240px,30%)}}
 .pip-label-editor { display:grid; gap:6px; margin-top:8px; }
 #pips-settings .basic-fields > label, .pip-label-editor > label { min-width:0; }
-#pips-settings input, .pip-label-editor select, #mystery-settings input[list] { min-width:0; max-width:100%; }
+#pips-settings input, .pip-label-editor select, #mystery-settings [data-font-input] { min-width:0; max-width:100%; }
 
 #showcase-settings .showcase-fields { display:grid; gap:4px; margin-block:7px; min-width:0; }
 #showcase-settings input, #showcase-settings textarea { box-sizing:border-box; width:100%; min-width:0; }
 #showcase-settings textarea { resize:vertical; background:#202127; color:inherit; border:1px solid #454750; border-radius:4px; padding:6px; font:inherit; }
+
+.font-field { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:4px; }
+.font-field > label, .font-field input { min-width:0; width:100%; }
+.font-field > button { min-height:28px; padding:3px 8px; }
+#font-dialog { width:min(370px,95vw); max-height:94vh; overflow:auto; }
+#font-dialog header, #font-dialog footer { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+#font-dialog header h2 { margin:0; }
+#font-search, #font-families { width:100%; margin-top:8px; }
+#font-families { height:clamp(64px,28vh,160px); padding:2px; }
+#font-families option { padding:3px 6px; }
+#font-sample { font-size:18px; line-height:1.5; margin:8px 0; }
+#font-notice { font-size:12px; margin:6px 0; }

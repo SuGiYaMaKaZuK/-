@@ -158,7 +158,7 @@
     var result=[];
     text.split(/\r?\n/).forEach(function (paragraph) {
       var line='';
-      Array.from(paragraph).forEach(function (ch) {
+      Array.from(paragraph.normalize('NFC')).forEach(function (ch) {
         if (line && c.measureText(line+ch).width>width) {result.push(line); line='';}
         line+=ch;
       }); result.push(line);

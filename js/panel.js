@@ -424,17 +424,6 @@
     });
   }
   $('pip-label-slot').addEventListener('change',syncPipLabels);
-  var fontsRequested=false;
-  document.addEventListener('focusin',async function(event){
-    if(fontsRequested || event.target.getAttribute('list')!=='local-fonts' || !Bridge.listFontFamilies) return;
-    fontsRequested=true;
-    var names;
-    try { names=await Bridge.listFontFamilies(); } catch(error) { names=[]; }
-    if(!names.length) return;
-    var options=document.createDocumentFragment();
-    names.forEach(function(name){var option=document.createElement('option');option.value=name;options.appendChild(option);});
-    $('local-fonts').replaceChildren(options);
-  });
   $('pips-settings').addEventListener('input',function(e){
     var input=e.target,key=input.dataset.pip;
     if(renderBusy || project.mode!=='pips' || input.type==='number') return;
