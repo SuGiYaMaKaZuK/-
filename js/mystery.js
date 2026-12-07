@@ -174,8 +174,8 @@
     c.fillStyle=color; c.textBaseline='top'; c.textAlign='left';
     list.forEach(function (line,i) {c.fillText(line,x,y+i*size*1.3,width);});
   }
-  function drawItem(c,p,age,images,from,mix) {
-    var w=p.width,h=p.height,tall=w<h,box=itemBox(p),i=p.mystery.itemIndex;
+  function drawItem(c,p,age,card,image,intro,i,from,mix) {
+    var w=p.width,h=p.height,tall=w<h,box=itemBox(p);
     c.save(); c.globalAlpha*=mix;
     backdrop(c,w,h,'#201628','#44245e');
     var halo=c.createRadialGradient(box.x,box.y,0,box.x,box.y,box.size*.75);
@@ -184,27 +184,39 @@
     // Carry the same front face from its slot to the showcase, including the video's clock.
     var move=function(a,b){return a+(b-a)*mix;};
     var phase=age-.55*(1-Math.exp(-age/.55));
-    c.save(); c.translate(move(from.x,box.x),move(from.y,box.y));
-    var art=artBox(from),clipW=move(art.w,box.size*1.06),clipH=move(art.h,box.size*1.1);
+    var custom=p.mode==='relic' && Array.isArray(intro.motionOrder);
+    function delay(slot) { return custom ? order.rank(intro,slot,3)*.23 : (slot===2 ? .23 : 0); }
+    c.save();
+    if (custom) c.globalAlpha*=smooth((age-delay(0))/.35);
+    c.translate(from ? move(from.x,box.x) : box.x,from ? move(from.y,box.y) : box.y);
+    var art=from ? artBox(from) : {w:box.size*.9,h:box.size*.9},clipW=move(art.w,box.size*1.06),clipH=move(art.h,box.size*1.1);
     c.beginPath(); c.rect(-clipW/2,-clipH/2,clipW,clipH); c.clip();
     c.translate(0,Math.sin(phase*1.5)*box.size*.014*mix); c.rotate(.13*Math.sin(phase*1.2)*mix);
     c.scale(Math.cos(phase*1.72),1);
-    media(c,images[i],p.cards[i],0,0,move(art.w,box.size*.9),move(art.h,box.size*.9),i); c.restore();
+    media(c,image,card,0,0,move(art.w,box.size*.9),move(art.h,box.size*.9),i); c.restore();
     var x=w*(tall?.1:.53), y=h*(tall?.59:.33), tw=w*(tall?.8:.42), unit=Math.min(w,h);
-    c.save(); c.globalAlpha*=mix*smooth(age/.55);
+    var titleFade=smooth((age-delay(1))/.55);
+    c.save(); c.globalAlpha*=mix;
+    c.save(); c.globalAlpha*=titleFade;
     c.fillStyle='#ddb97e'; c.fillRect(x,y,unit*.069,unit*.006);
     c.textBaseline='bottom'; c.font='600 '+unit*.022+'px '+font; c.fillText('RELIC   /   0'+(i+1),x,y-unit*.021);
-    var intro=p.mystery.intros ? p.mystery.intros[i] : p.mystery;
     textBlock(c,intro.title,x,y+unit*.035,tw,h*(tall?.115:.185),unit*.083,'bold','#fff6e7',fonts.family(intro.titleFont,font));
-    c.globalAlpha*=smooth((age-.23)/.38);
+    c.restore();
+    c.globalAlpha*=(custom ? 1 : titleFade)*smooth((age-delay(2))/.38);
     textBlock(c,intro.description,x,y+h*(tall?.15:.247),tw,h*(tall?.21:.29),unit*.035,'normal','#e4d7ee',fonts.family(intro.descriptionFont,font)); c.restore();
+  }
+  function drawRelic(c,p,time,image) {
+    drawItem(c,p,time,p.cards[0],image,p.relic,p.relic.artIndex,null,1);
   }
   function draw(c,project,t,images) {
     var age=t-project.mystery.revealAt, mix=ease(age/transitionDuration(project)), slots=layout(project);
     c.save();
     if (mix<1) drawBoard(c,project,t,images,slots,age>0);
-    if (age>0) drawItem(c,project,age,images,slots[project.mystery.itemIndex],mix);
+    if (age>0) {
+      var m=project.mystery,i=m.itemIndex;
+      drawItem(c,project,age,project.cards[i],images[i],m.intros ? m.intros[i] : m,i,slots[i],mix);
+    }
     c.restore();
   }
-  return {draw:draw, layout:layout, pose:pose, hitTest:hitTest, itemBox:itemBox, artBox:artBox, start:start, mediaTime:mediaTime, transitionDuration:transitionDuration};
+  return {draw:draw, drawRelic:drawRelic, layout:layout, pose:pose, hitTest:hitTest, itemBox:itemBox, artBox:artBox, start:start, mediaTime:mediaTime, transitionDuration:transitionDuration};
 }));

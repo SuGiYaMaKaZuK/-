@@ -18,7 +18,7 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
       CardBridge.pickMedia=async()=>({path:'C:/素材/'+window.nextPicture+'.png',type:'image',name:window.nextPicture});
     });}
     await page.goto(base+'/index.html');await connect();await ui('#empty-open-templates').click();
-    assert.equal(await ui('#channel-template-count').textContent(),'9');
+    assert.equal(await ui('#channel-template-count').textContent(),'10');
     await ui('#template-gallery').click();assert.equal(await ui('[data-media]').count(),3);
     async function pick(i,name){
       await page.evaluate(value=>{window.nextPicture=value;},name);await ui('[data-media]').nth(i).click();

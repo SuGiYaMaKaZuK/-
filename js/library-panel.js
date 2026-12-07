@@ -7,7 +7,10 @@
   var galleryThumb=$('gallery-thumbnail'), galleryDemo=Lib.baseProject('gallery');
   galleryThumb.getContext('2d').scale(galleryThumb.width/galleryDemo.width,galleryThumb.height/galleryDemo.height);
   CardGallery.draw(galleryThumb.getContext('2d'),galleryDemo,3,[]);
-  var modes={gallery:{name:'3枚の画像紹介',accent:'#c6c9c4'},showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
+  var relicThumb=$('relic-thumbnail'), relicDemo=Lib.baseProject('relic');
+  relicThumb.getContext('2d').scale(relicThumb.width/relicDemo.width,relicThumb.height/relicDemo.height);
+  CardMystery.drawRelic(relicThumb.getContext('2d'),relicDemo,1.6,null);
+  var modes={relic:{name:'ミステリー紹介シーン',accent:'#b89adc'},gallery:{name:'3枚の画像紹介',accent:'#c6c9c4'},showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
   function text(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function status(message,error){$('status-text').textContent=message;$('status').classList.toggle('error',!!error);$('editor-status').textContent=message;$('editor-status').classList.toggle('error',!!error);}
   function mode(project){return modes[project.mode]?project.mode:'cards';}
@@ -90,11 +93,13 @@
   $('close-editor').addEventListener('click',closeEditor);$('editor-dialog').addEventListener('cancel',function(event){event.preventDefault();closeEditor();});
   $('keep-editing').addEventListener('click',function(){$('close-editor-dialog').close();});
   $('discard-editor').addEventListener('click',function(){if(Panel.isBusy() || timelineBusy)return;$('close-editor-dialog').close();finishClose();});
-  function openSave(copy){
-    if(Panel.isBusy() || timelineBusy || !available)return;Panel.pause();saveAs=!!copy;
+  var relicCopy=null;
+  function openSave(copy,scene){
+    if(Panel.isBusy() || timelineBusy || !available)return;Panel.pause();saveAs=!!copy;relicCopy=scene || null;
     var existing=state.presets.find(function(p){return p.id===editingId;}),baseName=editingName || modes[mode(Panel.getProject())].name;
-    var groupId=existing?existing.groupId:activeGroup().id;saveTargetId=existing && !copy?existing.id:null;
-    $('preset-name').value=saveTargetId?baseName:Lib.availableName(copy?baseName+' コピー':baseName,state.presets.filter(function(p){return p.groupId===groupId;}).map(function(p){return p.name;}));groupOptions($('save-group'),groupId);$('save-error').textContent='';$('save-dialog-title').textContent=existing && !copy?'保存した演出を更新':'編集した演出を保存';$('save-dialog').showModal();$('preset-name').select();
+    var groupId=existing?existing.groupId:activeGroup().id;saveTargetId=existing && !copy && !relicCopy?existing.id:null;
+    if (relicCopy) baseName=relicCopy.relic.title || modes.relic.name;
+    $('preset-name').value=saveTargetId?baseName:Lib.availableName(copy?baseName+' コピー':baseName,state.presets.filter(function(p){return p.groupId===groupId;}).map(function(p){return p.name;}));groupOptions($('save-group'),groupId);$('save-error').textContent='';$('save-dialog-title').textContent=relicCopy?'紹介シーンだけ別名保存':existing && !copy?'保存した演出を更新':'編集した演出を保存';$('save-dialog').showModal();$('preset-name').select();
   }
   function saveExisting(closeAfter){
     if(Panel.isBusy() || timelineBusy || !available)return false;try{if(Panel.isMediaPending())throw new Error('素材を読み込んでいます。完了してから保存してください。');var snapshot=Lib.clone(Panel.getProject()),thumbnail=Panel.thumbnail(snapshot),value=transaction(function(next){var latest=next.presets.find(function(p){return p.id===editingId;});if(!latest)throw new Error('保存先が見つかりません。別名で保存してください。');if(editorBaseline!==null && JSON.stringify(window.CardModel.upgrade(Lib.clone(latest.project)))!==editorBaseline)throw new Error('この演出は別の画面で更新されています。現在の編集は別名で保存してください。');return Lib.savePreset(next,{id:latest.id,name:latest.name,groupId:latest.groupId,project:snapshot,thumbnail:thumbnail});});editingName=value.name;Panel.setDirty(false);editorBaseline=JSON.stringify(Panel.getProject());$('editor-title').textContent=editingName;updateEditorState();if($('close-editor-dialog').open)$('close-editor-dialog').close();if(closeAfter)finishClose();status('「'+value.name+'」の変更を保存しました。',false);return true;
@@ -104,8 +109,21 @@
   function saveAndClose(){if(Panel.isBusy() || timelineBusy)return;if(state.presets.some(function(p){return p.id===editingId;}))saveExisting(true);else{$('close-editor-dialog').close();openSave(false);}}
   $('save-and-close').addEventListener('click',saveAndClose);
   $('save-to-group').addEventListener('click',saveCurrent);$('save-copy').addEventListener('click',function(){openSave(true);});
+  $('save-relic').addEventListener('click',function(){
+    if (Panel.getProject().mode==='mystery') openSave(false,window.CardModel.extractRelic(Panel.getProject()));
+  });
+  $('save-dialog').addEventListener('close',function(){relicCopy=null;});
   $('save-form').addEventListener('submit',function(event){event.preventDefault();if(Panel.isBusy() || timelineBusy || !available)return;
-    try{if(Panel.isMediaPending())throw new Error('素材を読み込んでいます。読み込みが終わってから保存してください。');var snapshot=Lib.clone(Panel.getProject()),thumbnail=Panel.thumbnail(snapshot),value=transaction(function(next){return Lib.savePreset(next,{id:saveTargetId,name:$('preset-name').value,groupId:$('save-group').value,project:snapshot,thumbnail:thumbnail});});
+    try{if(!relicCopy && Panel.isMediaPending())throw new Error('素材を読み込んでいます。読み込みが終わってから保存してください。');
+      var snapshot=relicCopy || Lib.clone(Panel.getProject()), thumbnail;
+      if (relicCopy) {
+        var art=document.createElement('canvas');Panel.drawThumbnail(art,snapshot);
+        try {thumbnail=art.toDataURL('image/jpeg',.72);} catch (_) {thumbnail=null;}
+      } else thumbnail=Panel.thumbnail(snapshot);
+      var value=transaction(function(next){return Lib.savePreset(next,{id:saveTargetId,name:$('preset-name').value,groupId:$('save-group').value,project:snapshot,thumbnail:thumbnail});});
+      if (relicCopy) {
+        $('save-dialog').close();status('「'+value.name+'」を独立した紹介シーンとして保存しました。');return;
+      }
       editingId=value.id;editingName=value.name;Panel.setDirty(false);editorBaseline=JSON.stringify(Panel.getProject());$('save-dialog').close();$('editor-dialog').close();if($('main-search').value){$('main-search').value='';renderGallery();}status('「'+value.name+'」を「'+activeGroup().name+'」に保存しました。サムネイルから再編集できます。');
     }catch(error){$('save-error').textContent='保存できませんでした。'+errorMessage(error)+' JSON保存も利用できます。';}
   });

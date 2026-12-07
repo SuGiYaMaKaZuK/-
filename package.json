@@ -1,6 +1,6 @@
 {
   "name": "nolab-kid",
-  "version": "0.33.1",
+  "version": "0.34.0",
   "private": true,
   "description": "Premiere Pro 26.x/27.x Windows CEP panel for card reveals, two-, three- and four-panel drop animations, and layered outlines",
   "scripts": {
