@@ -14,20 +14,7 @@ function staticState(settings, time) {
 }
 
 function framePlan(project) {
-  const count = Math.ceil(project.duration * project.fps - 1e-8);
-  const draw = [], timeline = [], held = require('./held-frames');
-  let frame = 0;
-  while (frame < count) {
-    const first = frame++;
-    const state = staticState(project.pips, first / project.fps);
-    if (state >= 0) {
-      while (frame < count && staticState(project.pips, frame / project.fps) === state) frame++;
-    }
-    const length = frame-first, copies = held.blockSize(length), start = draw.length;
-    for (let i=0;i<copies;i++) draw.push(first);
-    for (let i=0;i<length;i++) timeline.push(start+i%copies);
-  }
-  return {draw, timeline};
+  return require('./held-frames').framePlan(project,time=>staticState(project.pips,time));
 }
 
 async function* frames(project, options, signal, plan, compact) {

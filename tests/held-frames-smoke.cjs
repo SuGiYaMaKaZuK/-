@@ -11,9 +11,15 @@ const ffmpeg=process.env.FFMPEG_PATH || 'ffmpeg';
 (async()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'card-holds-'));
   try{
-    for(const mode of ['pips','highlight']){
+    for(const mode of ['pips','highlight','gallery','quad','cards']){
       const project=model.createProject(mode);
       Object.assign(project,{width:512,height:288,duration:8.375,fps:24});
+      if(mode==='gallery'){
+        Object.assign(project,{width:960,height:540,backgroundMode:'transparent'});
+      }
+      if(mode==='cards'){
+        project.cards.forEach((card,i)=>Object.assign(card,{x:90+160*i,y:145}));
+      }
       if(mode==='pips'){
         project.pips.interval=4;
         const plan=pips.framePlan(project);

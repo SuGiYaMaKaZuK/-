@@ -9,14 +9,22 @@
   var art = {x:12, y:30, width:186, height:168};
   function smooth(t) { t = Math.min(1, Math.max(0, t)); return t*t*(3-2*t); }
   function start(p, i) { return i === 0 ? 0 : (.40 + (i-1)*.54)*p.duration/6; }
+  var zoomEnd=4, exitDuration=.30;
+  function exitStart(i) { return 4.87+i*.20; }
+  // In these intervals the complete board, including its camera, is stationary.
+  function stillState(p,time) {
+    var t=time*6/p.duration;
+    if (t>=exitStart(2)+exitDuration) return 1;
+    return t>=zoomEnd && t<=exitStart(0) ? 0 : -1;
+  }
   function stage(p, time) {
     var t = time*6/p.duration;
-    return Math.min(p.width/W,p.height/H)*(.80+.20*(1-Math.pow(1-Math.min(1,Math.max(0,t/4)),3)));
+    return Math.min(p.width/W,p.height/H)*(.80+.20*(1-Math.pow(1-Math.min(1,Math.max(0,t/zoomEnd)),3)));
   }
   function pose(p, time, i) {
     var t = time*6/p.duration;
     var enter = i===0 ? 1 : smooth((time-start(p,i))*6/p.duration/.31);
-    var exit = smooth((t-4.87-i*.20)/.30);
+    var exit = smooth((t-exitStart(i))/exitDuration);
     return {x:228+i*245, y:(i===1?282:225)+19*(1-enter)-8*exit,
       scale:.82+.18*enter-.20*exit, alpha:enter*(1-exit)};
   }
@@ -129,6 +137,6 @@
       caption(c,p.gallery.footer,p.gallery.footerFont,0,0,W*.84,26,10,'left',layouts,3);c.restore();
     }
   }
-  return {draw:draw,drawGrid:drawGrid,start:start,pose:pose,hitTest:hitTest,
+  return {stillState:stillState,draw:draw,drawGrid:drawGrid,start:start,pose:pose,hitTest:hitTest,
     artSize:function(p){var unit=Math.min(p.width/W,p.height/H);return {width:art.width*unit,height:art.height*unit};}};
 }));

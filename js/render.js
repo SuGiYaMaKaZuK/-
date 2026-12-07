@@ -586,6 +586,26 @@ async function writeHighlightAssets(project, directory, source, options) {
   return assets;
 }
 
+// With still media, the final card arrangement stops changing after the last
+// drop/flip or slide. The compact encoder needs only the prefix and a short
+// block of settled pictures. Keep time-varying dimming on its normal path.
+function staticTail(project,sources) {
+  const split=model.splitCount(project);
+  const count=project.duration*project.fps;
+  if ((!split && project.mode!=='cards') || !Number.isInteger(count)) return null;
+  const cards=activeCards(project);
+  if(!cards.every((card,i)=>isStationaryImage(card,sources[i])))return null;
+  const end=split ? model.splitEnd(project) : Math.max(...cards.map(card=>
+    Math.max(card.dropAt+project.dropDuration,card.flipAt+project.flipDuration)));
+  const first=Math.ceil(end*project.fps)+1;
+  const held=require('./held-frames');
+  const length=count-first;
+  if(length<=0 || !held.worthwhile(project,length-held.blockSize(length),count))return null;
+  const copies=held.blockSize(length);
+  return {timeline:Array.from({length:count},(_,i)=>i<first ? i : first+(i-first)%copies),
+    uniqueCount:first+copies};
+}
+
 async function render(project, options) {
   options = options || {};
   validate(project, options.outputPath);
@@ -594,18 +614,29 @@ async function render(project, options) {
   let assetDirectory;
   try {
     let assets;
-    if (project.mode==='pips') {
-      const pips = require('./pips-export'), held = require('./held-frames');
-      const plan = pips.framePlan(project);
-      const compact = !options.disableHeldFrames &&
-        held.worthwhile(project, plan.timeline.length-plan.draw.length, plan.timeline.length);
-      assets = {frameStream: signal => pips.frames(project,options,signal,plan,compact)};
+    if (project.mode==='pips' || project.mode==='gallery') {
+      const held=require('./held-frames');
+      let plan, stream;
+      if(project.mode==='gallery'){
+        const frames=require('./gallery-export'), scene=require('./gallery');
+        if(activeCards(project).every((card,i)=>isStationaryImage(card,sources[i]))) {
+          plan=held.framePlan(project,time=>scene.stillState(project,time));
+        }
+        stream=(signal,compact)=>frames(project,sources,options,signal,plan,compact);
+      } else {
+        const pips=require('./pips-export');
+        plan=pips.framePlan(project);
+        stream=(signal,compact)=>pips.frames(project,options,signal,plan,compact);
+      }
+      const compact=plan && !options.disableHeldFrames && held.worthwhile(project,
+        project.mode==='gallery' ? plan.repeats : plan.timeline.length-plan.draw.length, plan.timeline.length);
+      assets={frameStream:signal=>stream(signal,compact)};
       if (compact) {
-        assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-pips-'));
+        assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-'+project.mode+'-'));
         Object.assign(assets, held.create(assetDirectory,project,options,plan.timeline,plan.draw.length));
       }
-    } else if (project.mode === 'showcase' || project.mode === 'gallery') {
-      const frames = project.mode==='gallery' ? require('./gallery-export') : require('./showcase-export');
+    } else if (project.mode === 'showcase') {
+      const frames = require('./showcase-export');
       assets = {frameStream: signal => frames(project, sources, options, signal)};
     } else if (project.mode === 'mystery') {
       const frames = require('./mystery-export');
@@ -628,6 +659,13 @@ async function render(project, options) {
         const gainPath = path.join(assetDirectory, 'gain.rgb');
         fs.writeFileSync(gainPath, dimGainFrames(project, curves));
         assets = { curves, gainPath };
+      }
+    }
+    if(!assets && !options.disableHeldFrames){
+      const tail=staticTail(project,sources);
+      if(tail){
+        assetDirectory=fs.mkdtempSync(path.join(os.tmpdir(),'card-reveal-tail-'));
+        assets=require('./held-frames').create(assetDirectory,project,options,tail.timeline,tail.uniqueCount);
       }
     }
     return await new Promise(function (resolve, reject) {

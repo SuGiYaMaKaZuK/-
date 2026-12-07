@@ -15,6 +15,25 @@ function blockSize(length) {
   return Math.min(16,Math.ceil(Math.sqrt(length)));
 }
 
+function framePlan(project,stateAt) {
+  const count = Math.ceil(project.duration * project.fps - 1e-8);
+  const draw = [], timeline = [];
+  let repeats=0;
+  let frame = 0;
+  while (frame < count) {
+    const first = frame++;
+    const state = stateAt(first / project.fps);
+    if (state >= 0) {
+      while (frame < count && stateAt(frame / project.fps) === state) frame++;
+    }
+    const length = frame-first, copies = blockSize(length), start = draw.length;
+    repeats+=length-1;
+    for (let i=0;i<copies;i++) draw.push(first);
+    for (let i=0;i<length;i++) timeline.push(start+i%copies);
+  }
+  return {draw, timeline, repeats};
+}
+
 function concatScript(timeline, fps) {
   const lines = ['ffconcat version 1.0'];
   for (let i = 0; i < timeline.length;) {
@@ -74,4 +93,4 @@ function create(directory, project, options, timeline, uniqueCount) {
   return {compactPath, expand, encodedDuration:uniqueCount / project.fps, uniqueCount};
 }
 
-module.exports = {worthwhile, blockSize, create};
+module.exports = {worthwhile, blockSize, framePlan, create};

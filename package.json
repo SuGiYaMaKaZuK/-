@@ -1,6 +1,6 @@
 {
   "name": "card-reveal-premiere",
-  "version": "0.30.2",
+  "version": "0.31.0",
   "private": true,
   "description": "Premiere Pro 26.x/27.x Windows CEP panel for card reveals, two-, three- and four-panel drop animations, and layered outlines",
   "scripts": {

@@ -1,6 +1,8 @@
-Card Reveal Studio v0.30.2 検証結果
+Card Reveal Studio v0.31.0 検証結果
 
 環境：Linux / Node.js 24 / FFmpeg 7.1.5 / Chromium (headless)
+
+v0.30.2 と v0.31.0 の初回書き出しを Linux で比較。1280×720・6秒の静止画4分割（30fps）は4.704秒から2.156秒、2分割（30fps）は4.478秒から2.046秒、3枚の画像紹介（60fps）は8.944秒から7.953秒。各比較で全フレームのデコード結果とタイムスタンプを照合。
 
 Adobe 公式 ExtensionManifest v7 XSD で配布ZIPの登録ファイルを検証。v0.30.0 の Geometry で3件のエラーを再現し、v0.30.1 の登録ファイルが検証を通過することを確認。
 

@@ -2,7 +2,7 @@
 const scene = require('./gallery');
 const {readFrames} = require('./alpha-source');
 
-module.exports = async function* galleryFrames(project, sources, options, signal) {
+module.exports = async function* galleryFrames(project, sources, options, signal, plan, compact) {
   const canvas = options.createCanvas(project.width,project.height);
   const ctx = canvas.getContext('2d',{willReadFrequently:true});
   const art = scene.artSize(project);
@@ -25,10 +25,13 @@ module.exports = async function* galleryFrames(project, sources, options, signal
         decoder:source.decoder,rgba:true,single,signal});
       readers[index]={layer,ctx:layerCtx,pixels:layerCtx.createImageData(size.width,size.height),frames,single};
     }
-    const count=Math.ceil(project.duration*project.fps-1e-8);
+    const count=compact ? plan.draw.length : Math.ceil(project.duration*project.fps-1e-8);
+    let previousIndex, previousPixels;
     for(let frame=0;frame<count;frame++){
       if(signal.aborted)throw Object.assign(new Error('書き出しを中止しました。'),{code:'CANCELLED'});
-      const time=frame/project.fps;
+      const index=plan ? plan.draw[compact ? frame : plan.timeline[frame]] : frame;
+      if(index===previousIndex){yield previousPixels;continue;}
+      const time=index/project.fps;
       for(const [i,reader] of readers.entries()){
         if(!reader || time<scene.start(project,i) || (reader.single && images[i]))continue;
         const result=await reader.frames.next();
@@ -40,7 +43,9 @@ module.exports = async function* galleryFrames(project, sources, options, signal
       if(!background)ctx.clearRect(0,0,canvas.width,canvas.height);
       scene.draw(ctx,project,time,images,background,layouts);
       const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-      yield Buffer.from(rgba.buffer,rgba.byteOffset,rgba.byteLength);
+      previousIndex=index;
+      previousPixels=Buffer.from(rgba.buffer,rgba.byteOffset,rgba.byteLength);
+      yield previousPixels;
     }
   } finally {
     for(const reader of readers)if(reader)await reader.frames.return();
