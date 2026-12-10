@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.34.1', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.35.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -37,8 +37,9 @@
     if (!result || result.ok !== true || typeof result.appVersion !== 'string' || typeof result.hasProject !== 'boolean' || typeof result.hasSequence !== 'boolean' || !Number.isInteger(result.selectionCount) || result.selectionCount < 0) throw communicationError(result && result.error ? 'Premiere: ' + result.error : '接続確認の結果を読み取れませんでした。', 'CEP_PROBE_ERROR', 'probe');
     return result;
   };
-  api.sampleProject = async function (mode) {
+  api.sampleProject = async function (mode, count) {
     var project = window.CardModel.createProject(mode);
+    if (mode==='quad' && count===5) window.CardModel.setQuadCount(project,5);
     var examples = [
       { file: 'boss.png', name: 'ボス' },
       { file: 'treasure.png', name: '宝箱' },
@@ -47,7 +48,7 @@
     if (mode === 'quad' || mode === 'mystery') {
       examples.push({ file:'portal.png', name:'ポータル' });
     }
-    if (mode === 'mystery') examples.push(examples[1]);
+    if (mode === 'mystery' || (mode==='quad' && count===5)) examples.push(examples[1]);
     project.cards.forEach(function (card, index) {
       card.name = examples[index].name;
       card.mediaType = 'image';

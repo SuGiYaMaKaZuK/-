@@ -35,6 +35,34 @@ test('four-panel templates keep independent settings, reuse saved media, and til
   p.quad.layout='grid';p.duration=1;assert.ok(model.validate(p).some(e=>e.includes('登場し終わる')));
 });
 
+test('five slots keep their media and custom order across count changes and saved presets', () => {
+  const p=library.baseProject('quad');
+  assert.equal(model.splitCount(p),4);
+  model.setQuadCount(p,5);
+  const last=p.cards[4];
+  Object.assign(last,{mediaPath:'five.mov',mediaType:'video',mediaScale:140,mediaX:17});
+  model.applyMotionOrder(p,[2,1,3,0,4]);
+  model.setQuadCount(p,4);
+  assert.equal(model.activeCards(p).length,4);
+  const reopened=model.upgrade(library.clone(p));
+  model.setQuadCount(reopened,5);
+  assert.deepEqual(reopened.cards[4],last);assert.deepEqual(model.motionOrder(reopened),[2,1,3,0,4]);
+  for (const [width,height] of [[64,2160],[322,182],[1080,1920]]) {
+    Object.assign(reopened,{width,height});
+    for(const layout of ['columns','grid']) for(const angle of [-20,0,20]){
+      Object.assign(reopened.quad,{layout,angle});
+      const polys=model.splitPolygons(reopened);
+      assert.equal(polys.length,5);
+      let area=0;
+      for(const [a,b,c,d] of polys){
+        assert.ok(b.x>a.x && c.x>d.x);
+        area+=((b.x-a.x)+(c.x-d.x))*(d.y-a.y)/2;
+      }
+      assert.ok(Math.abs(area-width*height)<.001);
+    }
+  }
+});
+
 test('four staggered panels export actual images and video, transparent motion, and clean final seams', async () => {
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'card-quad-test-')), ffmpeg=process.env.FFMPEG_PATH || 'ffmpeg';
   const p=library.baseProject('quad');
@@ -66,6 +94,20 @@ test('four staggered panels export actual images and video, transparent motion, 
       centers.forEach(([x,y],i)=>color(at(1.6,x,y),[red,green,blue,gold][i]));
       for(const y of [0,90,91,181])for(let x=0;x<p.width;x++)assert.ok(at(1.6,x,y)[3]>248,[layout,x,y]);
     }
+    model.setQuadCount(p,5);
+    Object.assign(p.cards[4],{mediaPath:video,mediaType:'video',mediaOffset:.2});
+    model.applyMotionOrder(p,[2,1,3,0,4]);
+    for(const layout of ['columns','grid']){
+      p.quad.layout=layout;
+      const at=await render('five-'+layout);
+      const centers=layout==='grid'?[[53,45],[161,45],[268,45],[80,136],[241,136]]:[[32,91],[96,91],[161,91],[225,91],[290,91]];
+      centers.forEach(([x,y],i)=>color(at(1.6,x,y),[red,green,blue,gold,gold][i]));
+      color(at(.35,...centers[2]),blue);
+      assert.equal(at(.35,...centers[0])[3],0);
+      for(const y of [0,90,91,181])for(let x=0;x<p.width;x++)assert.ok(at(1.6,x,y)[3]>248);
+    }
+    model.setQuadCount(p,4);
+    model.applyMotionOrder(p,[0,1,2,3]);
     Object.assign(p.quad,{layout:'columns',angle:10});
     const tilted=await render('tilted');
     color(tilted(1.6,70,6),red);color(tilted(1.6,70,175),green);

@@ -14,6 +14,7 @@
   function text(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function status(message,error){$('status-text').textContent=message;$('status').classList.toggle('error',!!error);$('editor-status').textContent=message;$('editor-status').classList.toggle('error',!!error);}
   function mode(project){return modes[project.mode]?project.mode:'cards';}
+  function modeName(project){return mode(project)==='quad' ? window.CardModel.splitCount(project)+'分割スライド' : modes[mode(project)].name;}
   function activeGroup(){return state.groups.find(function(g){return g.id===state.activeGroupId;}) || state.groups[0];}
   function errorMessage(error){if(error.name==='QuotaExceededError' || error.code===22 || error.code===1014)return '保存容量がいっぱいです。不要な演出を整理するか、JSON保存を利用してください。';if(error.name==='SecurityError')return 'この環境ではパネル内に保存できません。JSON保存を利用してください。';return error.message || String(error);}
   function fail(error){status(errorMessage(error),true);}
@@ -41,10 +42,10 @@
     var current=activeGroup(),query=$('main-search').value.trim().toLocaleLowerCase();
     var allItems=state.presets.filter(function(preset){return preset.groupId===current.id;});
     var items=query?allItems.filter(function(preset){
-      return (preset.name+' '+modes[mode(preset.project)].name).toLocaleLowerCase().indexOf(query)>=0;
+      return (preset.name+' '+modeName(preset.project)).toLocaleLowerCase().indexOf(query)>=0;
     }):allItems;
     $('saved-count').textContent=query?items.length+'/'+allItems.length:allItems.length;$('empty-group').hidden=!!allItems.length || !available;$('main-search-empty').hidden=!query || !!items.length || !allItems.length;
-    $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+info.name+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の名前・グループ・削除" title="名前・グループ・削除">⋯</button></article>';}).join('');
+    $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+modeName(p.project)+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の名前・グループ・削除" title="名前・グループ・削除">⋯</button></article>';}).join('');
     Array.from($('saved-gallery').querySelectorAll('.preset-art')).forEach(function(art,index){
       var preset=items[index];
       if(typeof preset.thumbnail==='string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(preset.thumbnail)){
@@ -71,11 +72,11 @@
   $('main-search').addEventListener('input',renderGallery);
   $('main-search').addEventListener('keydown',function(event){if(event.key==='Escape'){event.preventDefault();this.value='';renderGallery();}});
   function hasEditorChanges(){return editorBaseline!==null && JSON.stringify(Panel.getProject())!==editorBaseline;}
-  function updateEditorState(){if(!$('editor-dialog').open)return;var changed=hasEditorChanges(),existing=state.presets.some(function(p){return p.id===editingId;});var label=existing?(changed?'未保存の変更':'保存済み'):'新規・未保存';if($('editor-dirty').textContent!==label)$('editor-dirty').textContent=label;$('editor-dirty').classList.toggle('unsaved',!existing || changed);$('editor-save-label').textContent=existing?'変更を保存':'グループに保存';$('save-to-group').title=existing?'変更を保存して編集を続ける（Ctrl+S）':'名前とグループを選んで保存（Ctrl+S）';$('save-copy').title='別名で保存（Ctrl+Shift+S）';}
+  function updateEditorState(){if(!$('editor-dialog').open)return;if(!editingName && $('editor-title').textContent!==modeName(Panel.getProject()))$('editor-title').textContent=modeName(Panel.getProject());var changed=hasEditorChanges(),existing=state.presets.some(function(p){return p.id===editingId;});var label=existing?(changed?'未保存の変更':'保存済み'):'新規・未保存';if($('editor-dirty').textContent!==label)$('editor-dirty').textContent=label;$('editor-dirty').classList.toggle('unsaved',!existing || changed);$('editor-save-label').textContent=existing?'変更を保存':'グループに保存';$('save-to-group').title=existing?'変更を保存して編集を続ける（Ctrl+S）':'名前とグループを選んで保存（Ctrl+S）';$('save-copy').title='別名で保存（Ctrl+Shift+S）';}
   function scheduleUpdate(){if(updatePending || !$('editor-dialog').open)return;updatePending=true;requestAnimationFrame(function(){updatePending=false;updateEditorState();});}
   ['input','change','click','pointerup'].forEach(function(type){document.addEventListener(type,scheduleUpdate);});window.addEventListener('cardreveal:state',scheduleUpdate);
   function showEditor(){
-    $('editor-title').textContent=editingName || modes[mode(Panel.getProject())].name;$('editor-source').textContent=editingId?'保存した演出を編集':'元の演出から新しく作成';$('editor-save-label').textContent=editingId?'変更を保存':'グループに保存';
+    $('editor-title').textContent=editingName || modeName(Panel.getProject());$('editor-source').textContent=editingId?'保存した演出を編集':'元の演出から新しく作成';$('editor-save-label').textContent=editingId?'変更を保存':'グループに保存';
     if(!$('editor-dialog').open)$('editor-dialog').showModal();
     window.dispatchEvent(new CustomEvent('cardreveal:editor-opened'));
     requestAnimationFrame(function(){Panel.fit();Panel.draw();$('editor-title').tabIndex=-1;$('editor-title').focus();});syncBusy();
@@ -96,7 +97,7 @@
   var relicCopy=null;
   function openSave(copy,scene){
     if(Panel.isBusy() || timelineBusy || !available)return;Panel.pause();saveAs=!!copy;relicCopy=scene || null;
-    var existing=state.presets.find(function(p){return p.id===editingId;}),baseName=editingName || modes[mode(Panel.getProject())].name;
+    var existing=state.presets.find(function(p){return p.id===editingId;}),baseName=editingName || modeName(Panel.getProject());
     var groupId=existing?existing.groupId:activeGroup().id;saveTargetId=existing && !copy && !relicCopy?existing.id:null;
     if (relicCopy) baseName=relicCopy.relic.title || modes.relic.name;
     $('preset-name').value=saveTargetId?baseName:Lib.availableName(copy?baseName+' コピー':baseName,state.presets.filter(function(p){return p.groupId===groupId;}).map(function(p){return p.name;}));groupOptions($('save-group'),groupId);$('save-error').textContent='';$('save-dialog-title').textContent=relicCopy?'紹介シーンだけ別名保存':existing && !copy?'保存した演出を更新':'編集した演出を保存';$('save-dialog').showModal();$('preset-name').select();

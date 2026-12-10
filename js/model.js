@@ -224,9 +224,22 @@
     switch (project.mode) {
       case 'half': return 2;
       case 'trapezoid': return 3;
-      case 'quad': return 4;
+      case 'quad': return project.quad && project.quad.count===5 ? 5 : 4;
       default: return 0;
     }
+  }
+  function setQuadCount(project,count) {
+    if (project.mode!=='quad' || (count!==4 && count!==5)) throw new Error('4分割か5分割を選んでください。');
+    var settings=project.quad;
+    if (project.cards.length<count) {
+      var extra=card(project.cards.length);
+      extra.x=project.width/2; extra.y=project.height/2;
+      project.cards.push(extra);
+    }
+    settings.count=count;
+    settings.startAt=Math.min(settings.startAt,120-settings.slideDuration-(count-1)*settings.interval);
+    project.duration=Math.max(project.duration,splitEnd(project));
+    return project;
   }
   function splitSettings(project) {
     if (project.mode === 'half') return project.half;
@@ -234,7 +247,7 @@
   }
   function validSplitLayout(project) {
     if (project.mode === 'half') return ['columns','rows'].includes(project.half.layout);
-    if (project.mode === 'quad') return ['columns','grid'].includes(project.quad.layout);
+    if (project.mode === 'quad') return ['columns','grid'].includes(project.quad.layout) && (project.quad.count===undefined || [4,5].includes(project.quad.count));
     return true;
   }
   function defaultDimming() {
@@ -310,20 +323,23 @@
     var w = project.width, h = project.height;
     if (project.mode === 'half' || project.mode === 'quad') {
       var count = splitCount(project), settings = splitSettings(project);
-      var rows = settings.layout === 'columns' ? 1 : 2, cols = count / rows;
-      var tilt = project.mode === 'quad' && rows === 1 ? clamp(Math.tan(settings.angle * Math.PI / 180) * h, -w * .10, w * .10) : 0;
-      var boundaries = [];
-      for (var col=0; col<=cols; col++) {
-        var topX = Math.round(w*col/cols);
-        var bottomX = col===0 || col===cols ? topX : topX + (col%2 ? -tilt : tilt);
-        boundaries.push({top:topX,bottom:bottomX});
+      var rows=settings.layout==='columns' ? 1 : 2;
+      var polygons=[];
+      for (var row=0; row<rows; row++) {
+        var cols=row===0 ? Math.ceil(count/rows) : Math.floor(count/rows);
+        var top=Math.round(h*row/rows), bottom=Math.round(h*(row+1)/rows);
+        // Keep neighboring tilted edges apart even in narrow five-column layouts.
+        var limit=w*.4/cols;
+        var tilt=project.mode==='quad' && rows===1 ? clamp(Math.tan(settings.angle*Math.PI/180)*h,-limit,limit) : 0;
+        var left=0, lowerLeft=0;
+        for (var col=1; col<=cols; col++) {
+          var right=Math.round(w*col/cols);
+          var lowerRight=right+(col===cols ? 0 : (col%2 ? -tilt : tilt));
+          polygons.push([{x:left,y:top},{x:right,y:top},{x:lowerRight,y:bottom},{x:lowerLeft,y:bottom}]);
+          left=right; lowerLeft=lowerRight;
+        }
       }
-      return Array.from({length:count}, function(_, index) {
-        var left=boundaries[index%cols],right=boundaries[index%cols+1];
-        var row = Math.floor(index / cols);
-        var top = Math.round(h * row / rows), bottom = Math.round(h * (row + 1) / rows);
-        return [{x:left.top,y:top},{x:right.top,y:top},{x:right.bottom,y:bottom},{x:left.bottom,y:bottom}];
-      });
+      return polygons;
     }
     var angle = project.trapezoid ? project.trapezoid.angle : 8;
     var delta = clamp(Math.tan(angle * Math.PI / 180) * h, -w * 0.15, w * 0.24);
@@ -570,5 +586,5 @@
     });
     return errors;
   }
-  return { extractRelic:extractRelic, layerSlots:layerSlots, motionOrder:motionOrder, applyMotionOrder:applyMotionOrder, splitStart:splitStart, mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
+  return { extractRelic:extractRelic, layerSlots:layerSlots, motionOrder:motionOrder, applyMotionOrder:applyMotionOrder, splitStart:splitStart, mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, setQuadCount:setQuadCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
 }));

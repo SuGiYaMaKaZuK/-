@@ -417,7 +417,7 @@ function buildSplitArgs(project, outputPath, sources, assets) {
       graph.push('[' + frame + ']' + (still && changingDim ? repeatStill(project) : 'null') + '[' + prefix + 'media]');
       input += 1;
     } else {
-      const palette = ['0x7546b8', '0x157d8d', '0xad5c2d', '0x5374ad'];
+      const palette = ['0x7546b8', '0x157d8d', '0xad5c2d', '0x5374ad', '0xa14b78'];
       graph.push('color=c=' + palette[index] + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + duration + ',format=rgba[' + prefix + 'media]');
     }
     let layer = prefix + 'media';
