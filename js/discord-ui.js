@@ -30,7 +30,7 @@
     document.querySelectorAll('[data-library-view]').forEach(function (button) { if (button.dataset.libraryView === next) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
     $('workspace-title').textContent = next === 'templates' ? '元素材' : next === 'effects' ? '作成済みの素材' : next === 'videos' ? '動画' : '画像';
     $('media-import-status').hidden = true; closeNavigation(); sync();
-    if (focus) (next === 'templates' ? $('template-cards') : isMedia() ? $('media-collection-search') : $('main-search')).focus({ preventScroll: true });
+    if (focus) (next === 'templates' ? $('template-cards') : isMedia() ? $('media-collection-search') : !$('empty-group').hidden ? $('empty-open-templates') : $('main-search')).focus({ preventScroll: true });
   }
   function assignmentMap(section) { var map = Object.create(null); section.assignments.forEach(function (item) { map[item.mediaPath] = item.groupId; }); return map; }
   function groupId(section, map, path) { return map[path] || section.groups[0].id; }
@@ -66,7 +66,11 @@
     $('group-heading').hidden = isMedia(); $('media-collection-title').hidden = !isMedia();
     $('compact-channel-slot').hidden = !narrow.matches || isMedia();
     document.querySelectorAll('[data-library-view],#empty-open-templates,#toggle-channel-sidebar,#library-home-button,#open-video-library,#open-image-library,#media-collection-manage,#media-preview-manage,#add-media-group').forEach(function (button) { button.disabled = busy(); });
-    $('rail-video-count').textContent = mediaCounts.video; $('rail-image-count').textContent = mediaCounts.image;
+    ['video', 'image'].forEach(function (kind) {
+      var badge = $('rail-' + kind + '-count');
+      badge.textContent = mediaCounts[kind];
+      badge.hidden = !mediaCounts[kind];
+    });
     var current = view === 'videos' ? 'open-video-library' : view === 'images' ? 'open-image-library' : 'library-home-button';
     document.querySelectorAll('.rail-category').forEach(function (button) { if (button.id === current) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
     if (isMedia()) { renderGroups(); renderMedia(); }
@@ -89,16 +93,17 @@
   function renderMedia() {
     var kind = mediaKind(), section = mediaView.mediaGroups[kind], current = section.groups.find(function (group) { return group.id === section.activeGroupId; }), query = $('media-collection-search').value.trim().toLocaleLowerCase();
     var total = (groupedMedia[kind].get(current.id) || []), items = query ? total.filter(function (item) { return (item.name + ' ' + item.filename + ' ' + item.usedBy.join(' ')).toLocaleLowerCase().indexOf(query) >= 0; }) : total;
-    $('media-collection-title').textContent = '# ' + current.name; $('media-collection-count').textContent = query ? items.length + ' / ' + total.length : total.length;
-    $('media-empty-heading').textContent = query ? '一致する素材はありません' : 'このグループにはまだ' + mediaLabel(kind) + 'がありません'; $('media-collection-empty').hidden = !!items.length;
-    $('media-collection-empty').querySelector('p').textContent = query ? '別の素材名や使用先で検索してください。' : 'エクスプローラーからドロップすると、ここに登録されます。';
+    $('media-collection-title').textContent = '# ' + current.name; $('media-collection-count').hidden = !query; $('media-collection-count').textContent = query ? items.length + ' / ' + total.length : total.length;
+    $('media-empty-heading').textContent = query ? '一致する素材はありません' : mediaLabel(kind) + 'がありません'; $('media-collection-empty').hidden = !!items.length;
+    $('media-collection-empty').querySelector('p').textContent = query ? '' : 'ここにドロップして追加';
     var grid = $('media-collection-grid'); grid.textContent = '';
     items.forEach(function (item) {
       var article = document.createElement('article'); article.className = 'preset-tile media-tile'; var button = document.createElement('button'); button.type = 'button'; button.className = 'preset-open'; button.disabled = busy(); button.setAttribute('aria-label', item.name + 'をプレビュー');
       var art = document.createElement('span'); art.className = 'preset-art media-art'; art.appendChild(icon(kind === 'video' ? 'film' : 'image'));
       if (kind === 'image') { var src = mediaURL(item.mediaPath); if (src) { var image = document.createElement('img'); image.alt = ''; image.loading = 'lazy'; image.src = src; image.onerror = function () { image.hidden = true; }; art.appendChild(image); } }
-      var badge = document.createElement('span'); badge.className = 'preset-mode-badge'; badge.textContent = mediaLabel(kind); art.appendChild(badge); button.appendChild(art);
-      var name = document.createElement('span'); name.className = 'preset-title'; name.textContent = item.name; name.title = item.filename; button.appendChild(name); var uses = document.createElement('span'); uses.className = 'preset-subtitle'; uses.textContent = item.usedBy.length ? item.usedBy.length + '件の演出で使用' : '素材と配置に登録済み'; button.appendChild(uses);
+      button.appendChild(art);
+      var name = document.createElement('span'); name.className = 'preset-title'; name.textContent = item.name; button.appendChild(name);
+      button.title = item.filename + (item.usedBy.length ? ' · ' + item.usedBy.length + '件の演出で使用' : '');
       button.addEventListener('click', function () { if (!busy()) showMedia(item); }); article.appendChild(button);
       var menu = document.createElement('button'); menu.type = 'button'; menu.className = 'preset-menu'; menu.dataset.moveMedia = 'true'; menu.disabled = busy(); menu.setAttribute('aria-label', item.name + 'のグループを変更'); menu.title = 'グループを変更'; menu.textContent = '⋯'; menu.addEventListener('click', function () { openMove(item); }); article.appendChild(menu); grid.appendChild(article);
     });

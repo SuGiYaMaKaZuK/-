@@ -15,7 +15,7 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     });
     const ui=s=>page.locator(s), state=()=>page.evaluate(()=>CardPanel.getProject());
     await page.goto(base+'/index.html');await ui('#toggle-template-panel').click();
-    await page.getByRole('button',{name:'4分割スライド',exact:true}).click();
+    await page.getByRole('button',{name:'4・5分割スライド',exact:true}).click();
     assert.equal(await ui('[data-select]').count(),4);assert.equal(await ui('#editor-title').textContent(),'4分割スライド');
     assert.equal(await ui('#quad-layout').inputValue(),'columns');
     await ui('#play').click();await page.waitForFunction(()=>CardPanel.getTime()>0.02 && CardPanel.getTime()<1);

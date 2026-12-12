@@ -44,6 +44,8 @@
     var items=query?allItems.filter(function(preset){
       return (preset.name+' '+modeName(preset.project)).toLocaleLowerCase().indexOf(query)>=0;
     }):allItems;
+    $('main-search').closest('.gallery-heading').hidden=!allItems.length && !query;
+    $('saved-count').hidden=!query;
     $('saved-count').textContent=query?items.length+'/'+allItems.length:allItems.length;$('empty-group').hidden=!!allItems.length || !available;$('main-search-empty').hidden=!query || !!items.length || !allItems.length;
     $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+modeName(p.project)+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の名前・グループ・削除" title="名前・グループ・削除">⋯</button></article>';}).join('');
     Array.from($('saved-gallery').querySelectorAll('.preset-art')).forEach(function(art,index){
@@ -72,7 +74,7 @@
   $('main-search').addEventListener('input',renderGallery);
   $('main-search').addEventListener('keydown',function(event){if(event.key==='Escape'){event.preventDefault();this.value='';renderGallery();}});
   function hasEditorChanges(){return editorBaseline!==null && JSON.stringify(Panel.getProject())!==editorBaseline;}
-  function updateEditorState(){if(!$('editor-dialog').open)return;if(!editingName && $('editor-title').textContent!==modeName(Panel.getProject()))$('editor-title').textContent=modeName(Panel.getProject());var changed=hasEditorChanges(),existing=state.presets.some(function(p){return p.id===editingId;});var label=existing?(changed?'未保存の変更':'保存済み'):'新規・未保存';if($('editor-dirty').textContent!==label)$('editor-dirty').textContent=label;$('editor-dirty').classList.toggle('unsaved',!existing || changed);$('editor-save-label').textContent=existing?'変更を保存':'グループに保存';$('save-to-group').title=existing?'変更を保存して編集を続ける（Ctrl+S）':'名前とグループを選んで保存（Ctrl+S）';$('save-copy').title='別名で保存（Ctrl+Shift+S）';}
+  function updateEditorState(){if(!$('editor-dialog').open)return;if(!editingName && $('editor-title').textContent!==modeName(Panel.getProject()))$('editor-title').textContent=modeName(Panel.getProject());var changed=hasEditorChanges(),existing=state.presets.some(function(p){return p.id===editingId;});var label=existing?(changed?'未保存の変更':'保存済み'):'未保存';if($('editor-dirty').textContent!==label)$('editor-dirty').textContent=label;$('editor-title').title=$('editor-title').textContent+' · '+$('editor-source').textContent;$('editor-dirty').classList.toggle('unsaved',!existing || changed);$('editor-save-label').textContent=existing?'変更を保存':'グループに保存';$('save-to-group').title=existing?'変更を保存して編集を続ける（Ctrl+S）':'名前とグループを選んで保存（Ctrl+S）';$('save-copy').title='別名で保存（Ctrl+Shift+S）';}
   function scheduleUpdate(){if(updatePending || !$('editor-dialog').open)return;updatePending=true;requestAnimationFrame(function(){updatePending=false;updateEditorState();});}
   ['input','change','click','pointerup'].forEach(function(type){document.addEventListener(type,scheduleUpdate);});window.addEventListener('cardreveal:state',scheduleUpdate);
   function showEditor(){
@@ -125,7 +127,7 @@
       if (relicCopy) {
         $('save-dialog').close();status('「'+value.name+'」を独立した紹介シーンとして保存しました。');return;
       }
-      editingId=value.id;editingName=value.name;Panel.setDirty(false);editorBaseline=JSON.stringify(Panel.getProject());$('save-dialog').close();$('editor-dialog').close();if($('main-search').value){$('main-search').value='';renderGallery();}status('「'+value.name+'」を「'+activeGroup().name+'」に保存しました。サムネイルから再編集できます。');
+      editingId=value.id;editingName=value.name;Panel.setDirty(false);editorBaseline=JSON.stringify(Panel.getProject());$('save-dialog').close();$('editor-dialog').close();if($('main-search').value){$('main-search').value='';renderGallery();}status('「'+value.name+'」を「'+activeGroup().name+'」に保存しました。');
     }catch(error){$('save-error').textContent='保存できませんでした。'+errorMessage(error)+' JSON保存も利用できます。';}
   });
   $('add-group').addEventListener('click',function(){

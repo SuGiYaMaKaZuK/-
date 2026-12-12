@@ -31,7 +31,10 @@ const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
     const state = () => page.evaluate(() => CardPanel.getProject());
     const pixel = (x, y) => page.evaluate(([x,y]) => [...document.querySelector('#preview').getContext('2d').getImageData(x,y,1,1).data], [x,y]);
     const seek = async time => {
+      // Commit the fade field before selecting the time text. Its change handler refreshes both inputs.
+      await ui('#dim-time').focus();
       await ui('#dim-time').fill(String(time));
+      assert.equal(await ui('#dim-time').inputValue(), String(time));
       await ui('#dim-time').press('Tab');
     };
     function compare(actual, normal, gain) {
@@ -79,6 +82,7 @@ const root = path.resolve(process.argv[2] || path.join(__dirname, '..'));
     await ui('[data-remove]').click();
     assert.equal((await state()).half.dimming[1].cues.length, 0);
     await ui('#undo-edit').click();
+    await page.waitForFunction(() => !CardPanel.isMediaPending());
     for (const [time,a,b] of [[0.9,0,1],[1.1,0.5,0.7],[1.3,1,0.4]]) {
       await seek(time);
       compare(await pixel(20,80), left, a);
