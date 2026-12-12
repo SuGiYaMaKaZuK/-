@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.36.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.37.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -268,6 +268,21 @@
   api.openOutputFolder = async function (outputPath) {
     var result = await host('revealOutput', [outputFilePath(outputPath)]);
     return result.folderPath;
+  };
+  api.transferLibrary = async function (scope, options) {
+    var exporting = scope !== null;
+    var file = await host(exporting ? 'pickSaveShare' : 'pickLoadShare');
+    if (!file) return null;
+    if (!path.isAbsolute(file)) throw new Error('ファイルの場所を確認できません。');
+    var transfer = nodeRequire(path.join(root, 'js', 'transfer.js'))(
+      window.CardLibrary, window.CardModel, window.CardMediaGroups, api.mediaTypeForName
+    );
+    if (exporting) {
+      if (path.extname(file).toLowerCase() !== '.nolab') file += '.nolab';
+      return transfer.pack(window.CardLibraryPanel.getState(), scope, file, options);
+    }
+    var base = nodeProcess.env.LOCALAPPDATA || nodeRequire('os').homedir();
+    return transfer.unpack(file, path.join(base, 'NOLAB-kid', 'Shared'), window.CardLibraryPanel.commit, options);
   };
   api.saveProject = async function (project) {
     var result = await host('pickSaveProject');

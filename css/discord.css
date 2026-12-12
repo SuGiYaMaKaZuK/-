@@ -540,3 +540,17 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
 #pane-settings .output-options label { min-width:0 }
 #pane-settings .output-options select { padding-inline:3px; font-size:11px }
 #pane-settings .editor-top[hidden] ~ .media-adjust { border:0; padding-top:0; margin-top:0 }
+
+#share-dialog { width:min(360px,95vw); max-height:94vh; overflow:auto; padding:14px }
+#share-dialog header, #share-progress { display:flex; gap:8px; align-items:center; justify-content:space-between }
+#share-dialog header { margin-bottom:10px }
+#share-dialog h2 { margin:0; font-size:15px }
+#share-close { min-width:30px; font-size:16px; padding:2px 7px }
+#share-dialog select, #share-options button { width:100%; min-height:32px }
+#share-dialog select { margin-top:4px }
+#share-dialog p { font-size:12px; color:#bac0ce; margin:6px 0 10px; line-height:1.5 }
+#share-dialog hr { border:0; border-top:1px solid #444751; margin:12px 0 }
+#share-progress progress { min-width:0; flex:1; accent-color:#8791ff }
+#share-dialog #share-message { margin-bottom:0; color:#c1c7ff; overflow-wrap:anywhere; white-space:pre-line; user-select:text }
+#share-dialog #share-message.error { color:#ffacaf }
+#share-message:empty { display:none }

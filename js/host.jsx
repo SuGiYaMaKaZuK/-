@@ -78,6 +78,12 @@ var CardReveal = (function () {
         pickMedia: function () {
             try { return selected(File.openDialog('カードに表示する画像または動画を選択', undefined, false)); } catch(e) { return error(e); }
         },
+        pickSaveShare: function () {
+            try { return selected(new File(defaultFolder().fsName + '/NOLAB-' + new Date().getTime() + '.nolab').saveDlg('共有ファイルの保存先', 'NOLAB-kid:*.nolab')); } catch(e) { return error(e); }
+        },
+        pickLoadShare: function () {
+            try { return selected(File.openDialog('共有ファイルを選択', 'NOLAB-kid:*.nolab', false)); } catch(e) { return error(e); }
+        },
         pickSaveProject: function () {
             try { return selected(new File(defaultFolder().fsName + '/card-reveal.json').saveDlg('カード設定の保存先', 'JSON:*.json')); } catch(e) { return error(e); }
         },
