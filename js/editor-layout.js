@@ -7,11 +7,11 @@
   var selected = 'pane-media';
 
   function show(id, focusTab) {
-    var pips=document.body.dataset.mode==='pips';
-    selected = pips && id==='pane-media' ? 'pane-preview' : id;
+    var noMedia=document.body.dataset.mode==='pips' || document.body.dataset.noMedia==='true';
+    selected = noMedia && id==='pane-media' ? 'pane-preview' : id;
     buttons.forEach(function (button) {
       var pane = $(button.getAttribute('aria-controls')), active = pane.id === selected;
-      button.hidden=pips && pane.id==='pane-media';
+      button.hidden=noMedia && pane.id==='pane-media';
       pane.hidden = button.hidden || (compact.matches && !active);
       if (compact.matches) {
         pane.setAttribute('role', 'tabpanel');
@@ -71,11 +71,14 @@
     extra.open = !compact.matches;
     var project = window.CardPanel.getProject();
     var hasSource = window.CardModel.activeCards(project).some(function (card) { return !!card.mediaPath; });
-    show(hasSource || (event.detail && event.detail.preview) ? 'pane-preview' : 'pane-media');
+    show(hasSource || window.CardStudio.has(project.mode) || (event.detail && event.detail.preview) ? 'pane-preview' : 'pane-media');
     buttons.forEach(function (button) { $(button.getAttribute('aria-controls')).scrollTop = 0; });
   });
   $('edit-polygon').addEventListener('click', function () {
     if (compact.matches && this.getAttribute('aria-pressed') === 'true') show('pane-preview', true);
+  });
+  window.addEventListener('cardreveal:preview-tool',function () {
+    if (editor.open && compact.matches) show('pane-preview',true);
   });
   window.addEventListener('cardreveal:busy', function (event) {
     if (compact.matches && editor.open && event.detail.busy) {

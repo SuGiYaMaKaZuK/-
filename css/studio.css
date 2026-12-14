@@ -1,0 +1,90 @@
+/* The source browser stays in the existing Discord-style workspace. */
+.discord-ui #template-panel {padding-top:0;scroll-padding-top:47px}
+.tool-filter {position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:8px 0;background:#313338}
+.discord-ui .tool-filter :is(input,select,button) {margin:0;min-width:0;font-size:12px;height:32px;min-height:30px}
+.discord-ui .tool-filter input {flex:1;width:auto;max-width:450px;padding-inline:10px}
+.discord-ui .tool-filter select {width:90px;flex:none;padding-inline:6px}
+.discord-ui #tool-favorites {flex:none;padding:0;width:32px;color:#b8c0d0;font-size:16px}
+#tool-results {font-size:11px;color:#b4b9cb;margin-left:auto;white-space:nowrap}
+#tool-empty {text-align:center;color:#c1c6d3;padding:24px 0;font-size:12px}
+#tool-empty button {display:block;margin:10px auto}
+.tool-cell {position:relative;min-width:0}
+.tool-cell .base-template {display:block;width:100%;height:100%;margin:0}
+.tool-cell .mode-thumbnail {display:block;object-fit:contain}
+.discord-ui .tool-star {display:grid;place-items:center;position:absolute;right:9px;top:9px;width:25px;height:25px;min-height:0;margin:0;padding:0;font-size:17px;line-height:1;color:white;background:#111522d9;border-radius:7px;opacity:0}
+.tool-cell:hover .tool-star,.tool-cell:focus-within .tool-star,.tool-star[aria-pressed=true] {opacity:1}
+.discord-ui .tool-star:hover {background:#222434;color:#fff}
+.discord-ui #tool-favorites[aria-pressed=true], .discord-ui .tool-star[aria-pressed=true] {color:#ffcf55;background:#362f25}
+@media(hover:none){.discord-ui .tool-star {opacity:1}}
+@media(max-width:600px) {
+  #tool-results {display:none}
+  .tool-filter {gap:4px;padding-block:5px}
+  .discord-ui .tool-filter :is(input,select,button) {height:29px;min-height:28px;font-size:11px}
+  .discord-ui .tool-filter select {width:75px;padding-inline:3px}
+  .discord-ui .tool-star {right:5px;top:5px;width:22px;height:22px;font-size:15px}
+}
+body[data-no-media=true] :is(.selected-editor,#open-sabu-picker,#pane-media,#tab-media),
+body[data-studio=true] #sample-project,body[data-studio=true][data-assigned=false] .selected-editor {display:none}
+body:is([data-mode=pointer],[data-mode=loupe]) #preview {cursor:crosshair}
+@media(min-width:881px) {
+  body[data-no-media=true] #editor-dialog .workspace {grid-template-columns:minmax(0,1fr) clamp(260px,30%,356px)}
+}
+#pane-settings #studio-settings {min-width:0;padding:8px 10px 10px}
+#studio-settings .studio-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#studio-settings .studio-fields .wide {grid-column:1/-1}
+#studio-settings label {display:block;min-width:0;font-size:11px;line-height:1.45;color:#cbd0de;margin:0;overflow-wrap:anywhere}
+#studio-settings :is(input,select,textarea) {display:block;width:100%;min-width:0;min-height:30px;padding:5px 7px;margin:3px 0 0;color:#eceef4;font-size:12px;border:1px solid #424650;border-radius:5px;background:#1e2025;box-sizing:border-box}
+#studio-settings :is(input,textarea,select):focus-visible {outline:2px solid #8c99f6;outline-offset:0}
+#studio-settings select {padding-inline:3px}
+#studio-settings textarea {resize:vertical;min-height:54px;line-height:1.5}
+#studio-settings input[type=color] {padding:2px 4px;height:30px;cursor:pointer}
+#studio-settings #studio-script {min-height:98px;font-size:13px}
+#studio-quick {margin:0 0 10px}
+#studio-feedback {font-size:11px;color:#b8c3ef;line-height:1.5;margin:7px 0 0;overflow-wrap:anywhere}
+#studio-feedback:empty {display:none}
+#studio-feedback.error {color:#ffabae}
+#studio-settings .studio-actions {display:flex;gap:4px;flex-wrap:wrap}
+#studio-settings .studio-actions button {flex:1 1 auto;min-height:28px;padding:3px 6px;font-size:11px}
+#studio-quick button[aria-pressed=true] {color:#f6f7ff;background:#505c9e}
+#studio-theme {margin-top:10px;padding-top:8px;border-top:1px solid #414655}
+#studio-settings #studio-swatches {margin:6px 0 9px;gap:6px}
+#studio-settings #studio-swatches button {flex:0 0 24px;min-height:22px;height:22px;border:2px solid #272a33;border-radius:6px;background:var(--swatch)}
+#studio-settings #studio-swatches button[aria-pressed=true] {outline:1.5px solid #edefff}
+#studio-settings #studio-swatches button:hover {border-color:white}
+#studio-settings .font-field button {height:30px}
+#studio-settings [hidden] {display:none!important}
+
+/* Batch export occupies one compact button in the saved group toolbar. */
+.discord-ui .saved-library #main-search {order:0;min-width:0;width:90px;flex:1 1 auto}
+.discord-ui #queue-open {padding:4px 9px;white-space:nowrap;font-size:11px;min-height:29px;flex:none}
+#queue-dialog {width:min(430px,calc(100vw - 14px));max-width:none;max-height:calc(100vh - 14px);overflow:auto;padding:14px;background:#2b2d31;color:#f2f3f5;border:1px solid #474a54;border-radius:11px}
+#queue-dialog[open] {display:flex;flex-direction:column;gap:9px}
+#queue-dialog :is(header,footer,.queue-heading) {display:flex;gap:6px;align-items:center;justify-content:space-between;margin:0;flex:none}
+#queue-dialog h2 {margin:0;font-size:15px}
+#queue-dialog :is(button,select) {min-height:32px;font-size:12px;margin:0;flex:none}
+#queue-dialog #queue-close {font-size:17px;min-width:31px;padding:2px 7px}
+#queue-dialog label {display:flex;align-items:center;gap:7px;margin:0;cursor:pointer;font-size:12px;color:#e6e8f0}
+#queue-dialog input[type=checkbox] {margin:0;width:15px;height:15px;min-height:0;flex:none;accent-color:#6876fa;cursor:pointer}
+#queue-size,#queue-note {color:#b9c0d2;font-size:11px}
+#queue-items {max-height:42vh;min-height:44px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+#queue-dialog .queue-row {display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px;padding:8px 9px;min-height:38px;flex:none;border-radius:6px;background:#373940}
+#queue-dialog .queue-row:hover {background:#444751}
+.queue-row>span:first-of-type {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.queue-row>span:last-of-type {grid-column:2/-1;font-size:11px;color:#ffb2a6;overflow-wrap:anywhere}
+.queue-row small {font-size:11px;color:#b8c2df;font-variant-numeric:tabular-nums}
+.queue-row[data-state=done] small {color:#71e7b9}
+.queue-row[data-state=failed] small,#queue-note.error {color:#ffaaa5}
+.queue-row[data-state=warning] small {color:#ffcf71}
+#queue-dialog #queue-progress {margin:0;width:100%;height:8px;accent-color:#7584ff}
+#queue-note {margin:0;overflow-wrap:anywhere;line-height:1.5;max-height:4.5em;overflow:auto;flex:none}
+#queue-dialog footer {flex-wrap:wrap;justify-content:flex-end}
+#queue-dialog #queue-start {flex:auto;color:white;background:#5865f2}
+#queue-dialog #queue-cancel {background:#93454c}
+#queue-dialog [hidden] {display:none!important}
+@media(max-height:460px),(max-width:390px){
+  #queue-dialog {padding:9px}
+  #queue-dialog[open] {gap:6px}
+  #queue-dialog :is(button,select) {min-height:28px;font-size:11px;padding:4px 7px}
+  #queue-dialog .queue-row {min-height:34px;padding:6px}
+  #queue-dialog label {font-size:11px}
+}

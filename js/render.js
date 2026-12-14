@@ -83,7 +83,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery') {
+  if (model.studio.has(project.mode) || project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery') {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -136,7 +136,7 @@ function validate(project, outputPath) {
   if (typeof outputPath !== 'string' || !path.isAbsolute(outputPath) || path.extname(outputPath).toLowerCase() !== '.mov') throw new Error('書き出し先は絶対パスの .mov ファイルにしてください。');
   activeCards(project).forEach(function (card, index) {
     const label = cardLabel(card, index);
-    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'relic' && project.mode !== 'showcase' && project.mode !== 'gallery') {
+    if (!model.studio.has(project.mode) && !splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'relic' && project.mode !== 'showcase' && project.mode !== 'gallery') {
       number(card.x, label + 'のX位置', -7680, 15360);
       number(card.y, label + 'のY位置', -4320, 8640);
       number(card.dropAt, label + 'の登場時刻', 0, project.duration);
@@ -303,7 +303,7 @@ function isStationaryImage(card, source) {
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery') {
+  if (model.studio.has(project.mode) || project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       '-an','-threads','2',...proRes4444,
@@ -614,11 +614,13 @@ async function render(project, options) {
   let assetDirectory;
   try {
     let assets;
-    if (project.mode==='pips' || project.mode==='gallery') {
+    const studio=model.studio.has(project.mode);
+    if (studio || project.mode==='pips' || project.mode==='gallery') {
       const held=require('./held-frames');
       let plan, stream;
-      if(project.mode==='gallery'){
-        const frames=require('./gallery-export'), scene=require('./gallery');
+      if(studio || project.mode==='gallery'){
+        const frames=studio ? require('./canvas-export') : require('./gallery-export');
+        const scene=studio ? require('./studio-scenes') : require('./gallery');
         if(activeCards(project).every((card,i)=>isStationaryImage(card,sources[i]))) {
           plan=held.framePlan(project,time=>scene.stillState(project,time));
         }
@@ -629,7 +631,7 @@ async function render(project, options) {
         stream=(signal,compact)=>pips.frames(project,options,signal,plan,compact);
       }
       const compact=plan && !options.disableHeldFrames && held.worthwhile(project,
-        project.mode==='gallery' ? plan.repeats : plan.timeline.length-plan.draw.length, plan.timeline.length);
+        studio || project.mode==='gallery' ? plan.repeats : plan.timeline.length-plan.draw.length, plan.timeline.length);
       assets={frameStream:signal=>stream(signal,compact)};
       if (compact) {
         assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-'+project.mode+'-'));

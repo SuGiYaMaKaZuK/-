@@ -1,8 +1,8 @@
 (function (root, factory) {
-  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null), root.CardFonts || (typeof require==='function' ? require('./fonts') : null), root.CardMotionOrder || require('./motion-order'));
+  var api = factory(root.CardPips || (typeof require==='function' ? require('./pips') : null), root.CardFonts || (typeof require==='function' ? require('./fonts') : null), root.CardMotionOrder || require('./motion-order'), root.CardStudio || require('./studio'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardModel = api;
-}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips, fonts, order) {
+}(typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : this), function (pips, fonts, order, studio) {
   'use strict';
   var serial = 0;
   var mysteryFlipDuration = 0.7;
@@ -31,6 +31,18 @@
     if (mode==='showcase' || mode==='relic') cards[0].name='アイテム';
     else { cards.push(card(1)); if (mode !== 'half') cards.push(card(2)); }
     var project = upgrade({ version: 4, width: 1920, height: 1080, fps: ['mystery','relic','pips','showcase','gallery'].includes(mode) ? 60 : 30, duration: mode === 'gallery' ? 6 : (mode === 'showcase' || mode === 'relic') ? 5 : mode === 'pips' ? 10.96 : 7, cardWidth: 320, cardHeight: 448, dropDuration: 0.8, flipDuration: 0.6, backColor: '#251b4d', borderColor: '#b9a0ff', cards: cards });
+    if (studio.has(mode)) {
+      var spec=studio.tools[mode];
+      project.cards=Array.from({length:Math.max(1,spec.media.length)},function(_,i){
+        return Object.assign(card(i),{name:spec.media[i] || spec.name});
+      });
+      project.duration=spec.duration;
+      project.fps=spec.fps || 30;
+      if (mode==='shorts') {
+        project.width=1080;project.height=1920;project.highlight=defaultHighlight(project);
+      }
+      if (mode==='chapter') {project.backgroundMode='solid';project.backgroundColor='#101b30';}
+    }
     if (mode==='gallery') {
       project.backgroundMode='solid'; project.backgroundColor='#101112';
     }
@@ -63,6 +75,7 @@
     if (project.mode==='showcase' && project.showcase===undefined) {
       project.showcase={rarity:'RARITY', name:'ITEM\nNAME', details:[1,2,3].map(function(i){return {text:'Description '+i};})};
     }
+    if (studio.has(project.mode) && project[project.mode]===undefined) project[project.mode]=studio.defaults(project.mode);
     if (project.mode==='pips' && project.pips===undefined) project.pips=pips.defaults();
     if (project.mode==='pips' && project.pips && typeof project.pips==='object' && project.pips.labels===undefined) project.pips.labels=pips.defaultLabels();
     if (project.mode==='relic' && project.relic===undefined) {
@@ -297,6 +310,7 @@
     return lo ? dimValue(curve.segments[lo - 1], time, curve.fade) : curve.initial;
   }
   function activeCards(project) {
+    if (studio.has(project.mode)) return (project.cards || []).slice(0,studio.count(project));
     if (project.mode==='pips') return [];
     var cards = project.cards || [], count = (project.mode === 'highlight' || project.mode === 'showcase' || project.mode === 'relic') ? 1 : project.mode === 'mystery' ? 5 : project.mode === 'gallery' ? 3 : splitCount(project);
     return count ? cards.slice(0,count) : cards;
@@ -306,7 +320,10 @@
     return settings.startAt + (splitCount(project)-1) * settings.interval + settings.slideDuration;
   }
   function setMode(project, mode) {
-    if (['cards','half','trapezoid','quad','highlight','mystery','relic','pips','showcase','gallery'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
+    if (!studio.has(mode) && ['cards','half','trapezoid','quad','highlight','mystery','relic','pips','showcase','gallery'].indexOf(mode)<0) throw new Error('演出の種類が正しくありません。');
+    if (studio.has(mode)) {
+      while (project.cards.length < studio.tools[mode].media.length) project.cards.push(card(project.cards.length));
+    }
     if (mode==='gallery' && project.cards.length<3) resizeCards(project,3);
     project.mode = mode;
     upgrade(project);
@@ -367,6 +384,7 @@
   function motionCount(project) {
     if (project.mode === 'highlight') return project.highlight.layers.length;
     if (project.mode === 'cards') return project.cards.length;
+    if (project.mode === 'ranking') return project.ranking.count;
     if (project.mode === 'pips') return project.pips.count;
     if (project.mode === 'gallery') return 3;
     if (project.mode === 'relic') return 3;
@@ -467,8 +485,9 @@
     range(p,'cardWidth',16,3840,'カードの幅',true); range(p,'cardHeight',16,2160,'カードの高さ',true);
     range(p,'dropDuration',0.05,10,'降下時間'); range(p,'flipDuration',0.05,10,'めくり時間');
     ['backColor','borderColor'].forEach(function (key) { if (!/^#[0-9a-f]{6}$/i.test(p[key] || '')) errors.push('カードの色は6桁のカラーコードで指定してください。'); });
-    var count=splitCount(p), cardTiming=p.mode!=='relic' && p.mode!=='gallery' && p.mode!=='showcase' && p.mode!=='pips' && !count && p.mode!=='highlight' && p.mode!=='mystery';
-    if (p.mode !== undefined && ['cards','half','trapezoid','quad','highlight','mystery','relic','pips','showcase','gallery'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
+    var count=splitCount(p), isStudio=studio.has(p.mode), cardTiming=!isStudio && p.mode!=='relic' && p.mode!=='gallery' && p.mode!=='showcase' && p.mode!=='pips' && !count && p.mode!=='highlight' && p.mode!=='mystery';
+    if (isStudio) errors=errors.concat(studio.validate(p));
+    if (p.mode !== undefined && !isStudio && ['cards','half','trapezoid','quad','highlight','mystery','relic','pips','showcase','gallery'].indexOf(p.mode)<0) errors.push('演出の種類が正しくありません。');
     if (p.backgroundMode !== undefined && p.backgroundMode !== 'transparent' && p.backgroundMode !== 'solid') errors.push('背景の種類が正しくありません。');
     if (p.backgroundColor !== undefined && !/^#[0-9a-f]{6}$/i.test(p.backgroundColor)) errors.push('背景の色は6桁のカラーコードで指定してください。');
     if (count) {
@@ -571,7 +590,7 @@
       if (typeof c.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(c.id) || Object.prototype.hasOwnProperty.call(ids, c.id)) errors.push(label + 'IDが空か重複しています。');
       ids[c.id] = true;
       if (typeof c.name !== 'string' || c.name.length > 100) errors.push(label + '名前は100文字以内にしてください。');
-      if (p.mode!=='relic' && p.mode!=='gallery' && p.mode!=='showcase' && p.mode!=='mystery' && p.mode!=='pips') {
+      if (!isStudio && p.mode!=='relic' && p.mode!=='gallery' && p.mode!=='showcase' && p.mode!=='mystery' && p.mode!=='pips') {
         range(c,'x',-p.width,2*p.width,label+'X位置'); range(c,'y',-p.height,2*p.height,label+'Y位置');
       }
       range(c,'dropAt',0,cardTiming ? p.duration : 120,label+'登場時刻'); range(c,'flipAt',0,cardTiming ? p.duration : 120,label+'めくる時刻');
@@ -586,5 +605,5 @@
     });
     return errors;
   }
-  return { extractRelic:extractRelic, layerSlots:layerSlots, motionOrder:motionOrder, applyMotionOrder:applyMotionOrder, splitStart:splitStart, mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, setQuadCount:setQuadCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
+  return { studio:studio, extractRelic:extractRelic, layerSlots:layerSlots, motionOrder:motionOrder, applyMotionOrder:applyMotionOrder, splitStart:splitStart, mysteryArrowsEnd:mysteryArrowsEnd, mysteryFlipDuration:mysteryFlipDuration, mysteryOpenTimes:mysteryOpenTimes, firstShowcaseTime:firstShowcaseTime, createProject:createProject, upgrade:upgrade, validate:validate, pose:pose, mediaRect:mediaRect, resizeCards:resizeCards, reorder:reorder, layout:layout, arrange:arrange, sequence:sequence, setMode:setMode, splitCount:splitCount, setQuadCount:setQuadCount, splitSettings:splitSettings, validSplitLayout:validSplitLayout, splitEnd:splitEnd, activeCards:activeCards, splitBounds:splitBounds, splitPolygons:splitPolygons, splitPose:splitPose, validHalfDimming:validHalfDimming, dimCurve:dimCurve, dimGain:dimGain, defaultHighlight:defaultHighlight, highlightLayer:highlightLayer, highlightPolygonValid:highlightPolygonValid, addHighlightLayer:addHighlightLayer, reorderHighlightLayer:reorderHighlightLayer, addHighlightPoint:addHighlightPoint, removeHighlightPoint:removeHighlightPoint };
 }));

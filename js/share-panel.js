@@ -45,6 +45,7 @@
   }
   function summarize() {
     stopEstimate();
+    formatNote();
     message('');
     const count = all ? state.presets.length : selected.size;
     const numGroups = all ? state.groups.length : groups.filter(g => g.items.some(p => selected.has(p.id))).length;
@@ -240,10 +241,14 @@
     }
   }
   function formatNote() {
+    const modern=state.presets.some(p=>(all || selected.has(p.id)) && window.CardStudio.has(p.project.mode));
+    const legacy=$('share-format').querySelector('[value=legacy]');
+    legacy.disabled=modern;
+    if(modern && $('share-format').value==='legacy')$('share-format').value='lossless';
     const mode = $('share-format').value;
     showSize();
     const hints = {lossless:'画質そのまま · v0.39以降', references:'受信側にも同じ素材が必要', legacy:'v0.37・0.38で開く'};
-    $('share-format-hint').textContent = hints[mode];
+    $('share-format-hint').textContent = modern ? (mode==='references'?'同じ素材が必要 · ':'画質そのまま · ')+'両PCでv0.40以降' : hints[mode];
     $('share-compression').classList.toggle('no-originals',mode === 'references');
     $('share-export').textContent = mode === 'references' ? '設定だけを共有ファイルに保存' : '共有ファイルを作成';
   }

@@ -87,6 +87,12 @@ var CardReveal = (function () {
         pickMedia: function () {
             try { return selected(File.openDialog('カードに表示する画像または動画を選択', undefined, false)); } catch(e) { return error(e); }
         },
+        pickSubtitle: function () {
+            try { return selected(File.openDialog('原稿を開く', '原稿:*.srt;*.txt', false)); } catch(e) { return error(e); }
+        },
+        pickSaveSubtitle: function () {
+            try { return selected(new File(defaultFolder().fsName + '/NOLAB-' + new Date().getTime() + '.srt').saveDlg('字幕を保存', '字幕:*.srt')); } catch(e) { return error(e); }
+        },
         pickSaveShare: function () {
             try { return selected(new File(defaultFolder().fsName + '/NOLAB-' + new Date().getTime() + '.nolab').saveDlg('共有ファイルの保存先', 'NOLAB-kid:*.nolab')); } catch(e) { return error(e); }
         },
@@ -98,6 +104,9 @@ var CardReveal = (function () {
         },
         pickLoadProject: function () {
             try { return selected(File.openDialog('カード設定を読み込み', 'JSON:*.json', false)); } catch(e) { return error(e); }
+        },
+        pickMovieFolder: function () {
+            try { return selected(Folder.selectDialog('MOVの書き出し先（新しいサブフォルダーを作成します）')); } catch(e) { return error(e); }
         },
         pickOutput: function () {
             try { return selected(new File(defaultFolder().fsName + '/NOLAB-kid-' + new Date().getTime() + '.mov').saveDlg('透過動画の保存先', 'QuickTime Movie:*.mov')); } catch(e) { return error(e); }

@@ -404,3 +404,29 @@ test('all data supports media and placements even without saved effects',async t
   const group=target.mediaGroups.image.groups.find(g=>g.name==='立ち絵');
   assert.equal(Groups.groupFor(target,'image',target.assets[0].mediaPath),group.id);
 });
+
+test('all ten modern templates travel as one group with Japanese text, fonts, motion order and deduplicated media',async t=>{
+  const {state,transfer,dest,file,image,video}=await fixture(t);
+  const other=Lib.addGroup(state,'新作');
+  for(const mode of Model.studio.modes){
+    const p=Model.createProject(mode);
+    p[mode].font='游ゴシック';
+    if(mode==='ranking'){p.ranking.count=5;Model.applyMotionOrder(p,[2,4,1,0,3]);}
+    if(mode==='captions')p.captions.script='最初の行\n最後の行';
+    Model.activeCards(p).forEach((c,i)=>Object.assign(c,i%2?{mediaType:'video',mediaPath:video,mediaOffset:.5}:{mediaType:'image',mediaPath:image}));
+    Lib.savePreset(state,{groupId:other.id,name:mode,project:p});
+  }
+  const scope={groupIds:[other.id]};
+  await assert.rejects(transfer.pack(state,scope,file,{legacy:true}),/v0.40/);
+  const sent=await transfer.pack(state,scope,file);
+  assert.equal(sent.files,2);assert.equal(sent.presets,10);
+  const target=Lib.create();
+  await transfer.unpack(file,dest,fn=>fn(target));assert.equal(target.presets.length,10);
+  for(const {name,project} of target.presets){
+    const original=state.presets.find(x=>x.name===name).project;
+    assert.deepEqual(project[name],original[name]);assert.deepEqual(Model.validate(project),[]);
+    for(const c of Model.activeCards(project)){
+      assert.ok(c.mediaPath.startsWith(dest));assert.deepEqual(await fs.readFile(c.mediaPath),await fs.readFile(c.mediaType==='video'?video:image));
+    }
+  }
+});

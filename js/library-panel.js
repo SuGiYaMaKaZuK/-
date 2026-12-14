@@ -13,6 +13,10 @@
   var modes={relic:{name:'ミステリー紹介シーン',accent:'#b89adc'},gallery:{name:'3枚の画像紹介',accent:'#c6c9c4'},showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
   function text(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function status(message,error){$('status-text').textContent=message;$('status').classList.toggle('error',!!error);$('editor-status').textContent=message;$('editor-status').classList.toggle('error',!!error);}
+  window.CardStudio.modes.forEach(function(key) {
+    var spec=window.CardStudio.tools[key];
+    modes[key]={name:spec.name,accent:spec.accent};
+  });
   function mode(project){return modes[project.mode]?project.mode:'cards';}
   function modeName(project){return mode(project)==='quad' ? window.CardModel.splitCount(project)+'分割スライド' : modes[mode(project)].name;}
   function activeGroup(){return state.groups.find(function(g){return g.id===state.activeGroupId;}) || state.groups[0];}
@@ -47,7 +51,7 @@
     $('main-search').closest('.gallery-heading').hidden=!allItems.length && !query;
     $('saved-count').hidden=!query;
     $('saved-count').textContent=query?items.length+'/'+allItems.length:allItems.length;$('empty-group').hidden=!!allItems.length || !available;$('main-search-empty').hidden=!query || !!items.length || !allItems.length;
-    $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" title="'+(mode(p.project)==='pips'?'クリックで編集':'クリックで編集 · 素材をドロップしてコピーを作成')+'" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+modeName(p.project)+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の複製・名前・グループ・削除" title="複製・名前・グループ・削除">⋯</button></article>';}).join('');
+    $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" title="'+(!window.CardModel.activeCards(p.project).length?'クリックで編集':'クリックで編集 · 素材をドロップしてコピーを作成')+'" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+modeName(p.project)+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の複製・名前・グループ・削除" title="複製・名前・グループ・削除">⋯</button></article>';}).join('');
     Array.from($('saved-gallery').querySelectorAll('.preset-art')).forEach(function(art,index){
       var preset=items[index];
       if(typeof preset.thumbnail==='string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(preset.thumbnail)){

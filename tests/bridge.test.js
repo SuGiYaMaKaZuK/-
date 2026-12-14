@@ -9,6 +9,7 @@ const bridgeSource = fs.readFileSync(path.join(__dirname, '../js/bridge.js'), 'u
 const orderSource = fs.readFileSync(path.join(__dirname, '../js/motion-order.js'), 'utf8');
 const fontsSource = fs.readFileSync(path.join(__dirname, '../js/fonts.js'), 'utf8');
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
+const studioSource = fs.readFileSync(path.join(__dirname, '../js/studio.js'), 'utf8');
 const modelSource = fs.readFileSync(path.join(__dirname, '../js/model.js'), 'utf8');
 
 function setup(options = {}) {
@@ -36,6 +37,7 @@ function setup(options = {}) {
     if (name === 'url') return url;
     if (name === 'process') return { env: {}, platform: 'win32' };
     if (name === 'child_process' && options.fontScan) return {execFile:options.fontScan};
+    if (name === path.join(root, 'js', 'movie-queue.js')) return require('../js/movie-queue');
     if (name === path.join(root, 'js', 'recent-export.js')) return render => render;
     if (name === path.join(root, 'js', 'render.js')) return {
       render: async (project, settings) => {
@@ -75,6 +77,7 @@ function setup(options = {}) {
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
+  vm.runInContext(studioSource, context);
   vm.runInContext(modelSource, context);
   assert.equal(context.window.CardModel, context.module.exports);
   vm.runInContext(bridgeSource, context);
@@ -105,6 +108,7 @@ test('browser-only preview can load bundled samples without any CEP or Node glob
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
+  vm.runInContext(studioSource, context);
   vm.runInContext(modelSource, context);
   vm.runInContext(bridgeSource, context);
   assert.equal(window.CardBridge.hasHost, false);
@@ -318,4 +322,41 @@ test('batch review checks only selected originals and rejects missing, directory
     await assert.rejects(api.checkMediaFiles([valid,{path:path.resolve('/tmp/'+name)}]),e=>e.message.includes(name));
   }
   await assert.rejects(api.checkMediaFiles([{path:'invalid/relative.mp4'}]),/場所/);
+});
+
+test('CEP subtitle dialogs restrict file types, sizes and do not overwrite existing SRT text',async t=>{
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'原稿 #20% '));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const output=path.join(dir,'解説'), text='1\r\n00:00:00,000 --> 00:00:01,000\r\nここを拡大\r\n';
+  let input=output+'.srt';
+  const env=setup({host:{pickSaveSubtitle:()=>JSON.stringify(output),pickSubtitle:()=>JSON.stringify(input)},fs:{promises:fs.promises}});
+  assert.equal(await env.api.saveSubtitle(text),input);
+  await assert.rejects(env.api.saveSubtitle('上書き'),/同名/);
+  const read=await env.api.pickSubtitle();
+  assert.equal(read.name,'解説.srt');assert.equal(read.data.toString(),'\ufeff'+text);
+  input=output+'.mov';await assert.rejects(env.api.pickSubtitle(),/SRT/);
+  input=output+'.txt';fs.writeFileSync(input,' '.repeat(256*1024+1));
+  await assert.rejects(env.api.pickSubtitle(),/256KB/);
+  input=null;assert.equal(await env.api.pickSubtitle(),null);
+});
+test('CEP batch holds the export lock, snapshots names and settings, and imports only on request',async t=>{
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'一括 MOV '));
+  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const env=setup({host:{pickMovieFolder:()=>JSON.stringify(dir)},render:(p,opts)=>fs.promises.writeFile(opts.outputPath,p.timer.tag)});
+  const item={name:'元の名前',project:env.model.createProject('timer')};
+  item.project.timer.tag='初期設定';
+  const job=env.api.renderBatch([item]);
+  await assert.rejects(env.api.renderBatch([item]),/書き出し中/);
+  await assert.rejects(env.api.render(item.project),/書き出し中/);
+  item.name='新しい名前';item.project.timer.tag='修正後';
+  const result=await job;
+  assert.equal(result.results[0].state,'done');
+  assert.equal(env.imported.length,1);
+  assert.match(env.imported[0],/元の名前/);assert.equal(fs.readFileSync(env.imported[0],'utf8'),'初期設定');
+  const next=await env.api.renderBatch([item],{importAfter:false});
+  assert.equal(next.results[0].imported,false);assert.equal(env.imported.length,1);
+  assert.notEqual(result.folder,next.folder);
+  const cancelled=setup({host:{pickMovieFolder:()=>'null'}});
+  assert.equal(await cancelled.api.renderBatch([item]),null);
+  assert.equal(cancelled.rendered.length,0);
 });

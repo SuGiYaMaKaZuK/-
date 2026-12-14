@@ -85,6 +85,7 @@
   function placementFrom(project,cardId){
     var c=project.cards.find(function(c){return c.id===cardId;});if(!c)throw new Error('保存する素材を選んでください。');
     var frame={width:project.cardWidth,height:project.cardHeight};
+    if(Model.studio.has(project.mode))frame=Model.studio.frameBounds(project);
     if(project.mode==='showcase'){
       var box=Showcase.layout(project),size=box.size*box.scale;
       frame={width:size,height:size};
