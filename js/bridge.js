@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.38.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.39.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -286,20 +286,31 @@
     var result = await host('revealOutput', [outputFilePath(outputPath)]);
     return result.folderPath;
   };
-  api.transferLibrary = async function (scope, options) {
+  function libraryTransfer() {
+    return nodeRequire(path.join(root, 'js', 'transfer.js'))(
+      window.CardLibrary, window.CardModel, window.CardMediaGroups, api.mediaTypeForName
+    );
+  }
+  api.describeShare = function (scope, options = {}) {
+    return libraryTransfer().describe(options.state || window.CardLibraryPanel.getState(), scope, options);
+  };
+  api.transferLibrary = async function (scope, options = {}) {
     var exporting = scope !== null;
     var file = await host(exporting ? 'pickSaveShare' : 'pickLoadShare');
     if (!file) return null;
     if (!path.isAbsolute(file)) throw new Error('ファイルの場所を確認できません。');
-    var transfer = nodeRequire(path.join(root, 'js', 'transfer.js'))(
-      window.CardLibrary, window.CardModel, window.CardMediaGroups, api.mediaTypeForName
-    );
+    var transfer = libraryTransfer();
     if (exporting) {
       if (path.extname(file).toLowerCase() !== '.nolab') file += '.nolab';
-      return transfer.pack(window.CardLibraryPanel.getState(), scope, file, options);
+      return transfer.pack(options.state || window.CardLibraryPanel.getState(), scope, file, options);
     }
     var base = nodeProcess.env.LOCALAPPDATA || nodeRequire('os').homedir();
-    return transfer.unpack(file, path.join(base, 'NOLAB-kid', 'Shared'), window.CardLibraryPanel.commit, options);
+    var receiving = Object.assign({},options,{
+      candidates:function () {
+        return window.CardMediaLibrary.collect(window.CardLibraryPanel.getState()).map(function (item) { return item.mediaPath; });
+      }
+    });
+    return transfer.unpack(file, path.join(base, 'NOLAB-kid', 'Shared'), window.CardLibraryPanel.commit, receiving);
   };
   api.saveProject = async function (project) {
     var result = await host('pickSaveProject');

@@ -1,63 +1,38 @@
 'use strict';
 
-// NOLAB1: magic, uint32-LE metadata length, UTF-8 JSON, original media bytes,
-// SHA-256 of everything before the digest. Only numeric media references travel.
 const fs = require('fs').promises;
 const path = require('path');
-const crypto = require('crypto');
-const magic = Buffer.from('NOLAB1\r\n');
-const limit = 16 * 1024 * 1024;
+const Archive = require('./share-archive');
+const {check, cancelled} = Archive;
 const kinds = ['image', 'video'];
 
-function check(ok) {
-  if (!ok) throw new Error('共有ファイルが壊れているか、対応していない形式です。');
-}
-function cancelled(options) {
-  if (options.signal && options.signal.aborted) throw new Error('中止しました。');
-}
 function localKey(file) {
   return process.platform === 'win32' ? path.normalize(file).toLowerCase() : file;
 }
-async function read(handle, size) {
-  const buffer = Buffer.allocUnsafe(size);
-  for (let offset = 0; offset < size;) {
-    const result = await handle.read(buffer, offset, size - offset, null);
-    check(result.bytesRead > 0);
-    offset += result.bytesRead;
+
+// Retain the original single-item API. A group selection always uses active
+// sources only, even when it happens to include every saved preset.
+function selectPresets(state, scope) {
+  if (scope === 'all') return state.presets;
+  if (typeof scope === 'string') {
+    if (scope.startsWith('group:')) scope = {groupIds:[scope.slice(6)]};
+    else if (scope.startsWith('preset:')) scope = {presetIds:[scope.slice(7)]};
   }
-  return buffer;
-}
-async function write(handle, data) {
-  for (let offset = 0; offset < data.length;) {
-    const result = await handle.write(data, offset, data.length - offset, null);
-    check(result.bytesWritten > 0);
-    offset += result.bytesWritten;
+  const {groupIds = [], presetIds = []} = scope || {};
+  if (!Array.isArray(groupIds) || !Array.isArray(presetIds) ||
+      !groupIds.every(id => state.groups.some(group => group.id === id)) ||
+      !presetIds.every(id => state.presets.some(p => p.id === id))) {
+    throw new Error('選択した演出またはグループが見つかりません。選び直してください。');
   }
-}
-function copier(hash, total, options) {
-  const buffer = Buffer.allocUnsafe(1024 * 1024);
-  let done = 0, previous = -1;
-  return async function copy(input, output, size) {
-    while (size > 0) {
-      cancelled(options);
-      const result = await input.read(buffer, 0, Math.min(size, buffer.length), null);
-      check(result.bytesRead > 0);
-      const block = buffer.subarray(0, result.bytesRead);
-      hash.update(block);
-      await write(output, block);
-      size -= block.length;
-      done += block.length;
-      const percent = Math.floor(done / total * 100);
-      if (options.progress && previous !== percent) options.progress(previous = percent);
-    }
-  };
+  const groups = new Set(groupIds), presets = new Set(presetIds);
+  return state.presets.filter(p => groups.has(p.groupId) || presets.has(p.id));
 }
 
 module.exports = function transfer(Lib, Model, Groups, mediaType) {
   function prepare(state, scope) {
     Lib.validate(state);
     const all = scope === 'all';
-    const presets = state.presets.filter(p => all || scope === 'group:' + p.groupId || scope === 'preset:' + p.id);
+    const presets = selectPresets(state, scope);
     if (!presets.length && !(all && state.assets.length)) throw new Error('共有する演出か素材を保存してください。');
     const bundle = Lib.create(), sources = [], files = [], index = new Map();
     bundle.groups = state.groups.filter(g => all || presets.some(p => p.groupId === g.id));
@@ -106,51 +81,42 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
     return {bundle, sources, files, all};
   }
 
-  async function pack(state, scope, destination, options = {}) {
+  async function measure(state, scope, options = {}) {
     const {bundle, sources, files, all} = prepare(state, scope);
     let total = 0;
-    for (let i = 0; i < sources.length; i++) {
+    // Bound concurrent stat calls on external drives; never read media for an estimate.
+    for (let start = 0; start < sources.length; start += 8) {
       cancelled(options);
-      const stat = await fs.stat(sources[i]).catch(() => null);
-      if (!stat || !stat.isFile() || !stat.size) throw new Error('元の素材を確認してください。' + sources[i]);
-      files[i].size = stat.size;
-      total += stat.size;
-    }
-    const payload = {bundle, files, all};
-    validate(payload, total);
-    const json = Buffer.from(JSON.stringify(payload));
-    if (json.length > limit) throw new Error('設定が大きすぎます。グループごとに共有してください。');
-    const header = Buffer.alloc(magic.length + 4);
-    magic.copy(header);
-    header.writeUInt32LE(json.length, magic.length);
-    const hash = crypto.createHash('sha256').update(header).update(json);
-    const copy = copier(hash, total, options);
-    const output = await fs.open(destination, 'wx');
-    try {
-      await write(output, header);
-      await write(output, json);
-      for (let i = 0; i < files.length; i++) {
-        const input = await fs.open(sources[i], 'r');
-        try {
-          const before = await input.stat();
-          check(before.size === files[i].size);
-          await copy(input, output, files[i].size);
-          const after = await input.stat();
-          if (before.mtimeMs !== after.mtimeMs || before.size !== after.size) throw new Error('素材が変更されました。もう一度お試しください。');
-        } finally { await input.close(); }
+      const stats = await Promise.all(sources.slice(start,start+8).map(file => fs.stat(file).catch(() => null)));
+      cancelled(options);
+      for (const [j,stat] of stats.entries()) {
+        const i = start + j;
+        if (!stat || !stat.isFile() || !stat.size) throw new Error('元の素材を確認してください。' + sources[i]);
+        files[i].size = stat.size;
+        total += stat.size;
       }
-      cancelled(options);
-      await write(output, hash.digest());
-      await output.close();
-      return {file:destination, presets:bundle.presets.length, files:files.length};
-    } catch (error) {
-      await output.close().catch(() => {});
-      await fs.unlink(destination).catch(() => {});
-      throw error;
     }
+    const data = {bundle, files, all};
+    check(validate(data) === total);
+    const summary = {groups:bundle.groups.length, presets:bundle.presets.length, files:files.length, mediaBytes:total};
+    return {sources, data, total, summary};
   }
 
-  function validate(data, bytes) {
+  async function describe(state, scope, options) {
+    return (await measure(state, scope, options)).summary;
+  }
+  async function pack(state, scope, destination, options = {}) {
+    const {sources, data, total, summary} = await measure(state, scope, options);
+    if (options.references) {
+      // A saved preview may itself contain a picture of the original media.
+      for (const preset of data.bundle.presets) preset.thumbnail = null;
+      data.files.forEach((item,i) => { item.name = path.basename(sources[i]); });
+    }
+    const packed = await Archive.pack(destination, data, sources, total, options);
+    return {...summary, ...packed};
+  }
+
+  function validate(data) {
     const {bundle, files, all} = data;
     check(typeof all === 'boolean' && Array.isArray(files) && files.length <= 50000);
     Lib.validate(bundle);
@@ -160,7 +126,8 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
     check(bundle.groups.every(g => typeof g.name === 'string'));
     check(files.every(f => typeof f.ext === 'string' && /^\.[a-z0-9]{2,5}$/.test(f.ext) &&
       Number.isSafeInteger(f.size) && f.size > 0));
-    check(files.reduce((n, f) => n + f.size, 0) === bytes);
+    const bytes = files.reduce((n, f) => n + f.size, 0);
+    check(Number.isSafeInteger(bytes));
     const used = new Set();
     function ref(key, kind) {
       check(typeof key === 'string' && /^(0|[1-9]\d*)$/.test(key) && Number(key) < files.length);
@@ -189,6 +156,7 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
       check(parts.length === 2);
       ref(parts[1], parts[0]);
     }
+    return bytes;
   }
 
   // Always allocate new record IDs. Matching group names are destinations, never replacements.
@@ -236,44 +204,108 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
     Lib.validate(state);
   }
 
+  // A settings-only file cannot request a path. Only the receiver's existing
+  // library and files explicitly chosen on this PC are eligible for linking.
+  async function resolveLinks(data, options) {
+    const wanted = new Map(), local = new Array(data.files.length);
+    const seen = new Set(), buffer = Buffer.allocUnsafe(Archive.chunkSize);
+    let matched = 0, last = -1;
+    data.files.forEach((file, i) => {
+      const key = mediaType('source' + file.ext) + ':' + file.size;
+      if (!wanted.has(key)) wanted.set(key,new Map());
+      const hashes = wanted.get(key), digest = data.links[i];
+      if (!hashes.has(digest)) hashes.set(digest,[]);
+      hashes.get(digest).push(i);
+    });
+    function report(fraction) {
+      const percent = Math.min(99, Math.floor(99 * (matched + fraction) / local.length));
+      if (options.progress && percent > last) options.progress(last = percent, 'matching');
+    }
+    async function match(paths) {
+      for (const source of paths) {
+        if (!wanted.size) break;
+        cancelled(options);
+        if (typeof source !== 'string' || !path.isAbsolute(source) || seen.has(localKey(source))) continue;
+        seen.add(localKey(source));
+        let kind;
+        try { kind = mediaType(source); } catch (_) { continue; }
+        const stat = await fs.stat(source).catch(() => null);
+        if (!stat || !stat.isFile()) continue;
+        const key = kind + ':' + stat.size, hashes = wanted.get(key);
+        if (!hashes) continue;
+        let digest, bytes = 0;
+        try {
+          digest = await Archive.fingerprint(source,stat.size,options,buffer,n => {
+            bytes += n;
+            // A same-size candidate is not necessarily a match.
+            report(.9 * bytes / stat.size);
+          });
+        } catch (error) {
+          cancelled(options);
+          if (error.code === 'ENOENT' || error.code === 'EACCES') continue;
+          throw error;
+        }
+        if (!hashes.has(digest)) continue;
+        const indices = hashes.get(digest);
+        for (const i of indices) local[i] = source;
+        matched += indices.length;
+        hashes.delete(digest);
+        if (!hashes.size) wanted.delete(key);
+        report(0);
+      }
+    }
+    if (wanted.size && options.candidates) {
+      report(0);
+      await match(options.candidates());
+    }
+    cancelled(options);
+    while (wanted.size && options.pickMissing) {
+      // A single native selection can only cover one folder. Accept another
+      // selection after a partial match and keep all changes uncommitted.
+      const previous = matched;
+      const names = [];
+      for (let i = 0; i < data.files.length && names.length < 4; i++) {
+        if (!local[i] && typeof data.files[i].name === 'string') {
+          names.push(path.win32.basename(data.files[i].name).replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,80));
+        }
+      }
+      seen.clear();
+      const chosen = await options.pickMissing(local.length - matched, names);
+      cancelled(options);
+      if (!chosen) throw new Error('取り込みを中止しました。');
+      await match(chosen);
+      if (matched === previous) break;
+      cancelled(options);
+    }
+    if (wanted.size) throw new Error('元の素材と一致しないものが' + (local.length - matched) +
+      '点あります。同じ画像・動画を選ぶか、原本を含めて共有してください。');
+    return local;
+  }
+
   async function unpack(file, parent, commit, options = {}) {
-    const input = await fs.open(file, 'r');
+    const input = await fs.open(file, 'r'), local = [];
     let folder, committed = false;
     try {
-      const size = (await input.stat()).size;
-      const header = await read(input, magic.length + 4);
-      const length = header.readUInt32LE(magic.length);
-      check(magic.equals(header.subarray(0, magic.length)) && length <= limit && size >= header.length + length + 32);
-      const json = await read(input, length);
-      const data = JSON.parse(json.toString('utf8'), (key, value) => {
-        check(!['__proto__','prototype','constructor'].includes(key));
-        return value;
-      });
-      const bytes = size - header.length - length - 32;
-      validate(data, bytes);
-      cancelled(options);
-      const hash = crypto.createHash('sha256').update(header).update(json);
-      const copy = copier(hash, bytes, options);
-      const local = [];
-      if (data.files.length) {
-        await fs.mkdir(parent, {recursive:true});
-        folder = await fs.mkdtemp(path.join(parent, 'media-'));
-      }
-      for (const item of data.files) {
+      const data = await Archive.unpack(input, validate, async item => {
+        if (!folder) {
+          await fs.mkdir(parent, {recursive:true});
+          folder = await fs.mkdtemp(path.join(parent, 'media-'));
+        }
         const target = path.join(folder, String(local.length + 1) + item.ext);
         const output = await fs.open(target, 'wx');
-        try { await copy(input, output, item.size); } finally { await output.close(); }
         local.push(target);
-      }
-      check(hash.digest().equals(await read(input, 32)));
+        return output;
+      }, options);
+      const originals = data.links ? await resolveLinks(data,options) : local;
       cancelled(options);
-      commit(state => merge(state, data, local));
+      commit(state => merge(state, data, originals));
       committed = true;
-      return {presets:data.bundle.presets.length, files:local.length, folder};
+      if (options.progress) options.progress(100);
+      return {groups:data.bundle.groups.length, presets:data.bundle.presets.length, files:originals.length, references:!!data.links, folder};
     } finally {
       await input.close().catch(() => {});
       if (!committed && folder) await fs.rm(folder, {recursive:true, force:true});
     }
   }
-  return {pack, unpack};
+  return {describe, pack, unpack};
 };

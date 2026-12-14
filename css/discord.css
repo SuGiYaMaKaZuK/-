@@ -541,16 +541,72 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
 #pane-settings .output-options select { padding-inline:3px; font-size:11px }
 #pane-settings .editor-top[hidden] ~ .media-adjust { border:0; padding-top:0; margin-top:0 }
 
-#share-dialog { width:min(360px,95vw); max-height:94vh; overflow:auto; padding:14px }
-#share-dialog header, #share-progress { display:flex; gap:8px; align-items:center; justify-content:space-between }
-#share-dialog header { margin-bottom:10px }
+/* Share whole groups or just their checked presets. Keep the footer reachable when docked. */
+#share-dialog {
+  width:min(390px,calc(100vw - 14px)); max-width:none; max-height:calc(100vh - 14px);
+  padding:14px; overflow:auto; color:#f2f3f5; background:#2b2d31; border:1px solid #474a54; border-radius:11px
+}
+#share-dialog[open], #share-options { display:flex; flex-direction:column; gap:10px; min-height:0 }
+#share-dialog header, #share-progress { display:flex; gap:8px; align-items:center; justify-content:space-between; margin:0; flex:none }
 #share-dialog h2 { margin:0; font-size:15px }
-#share-close { min-width:30px; font-size:16px; padding:2px 7px }
-#share-dialog select, #share-options button { width:100%; min-height:32px }
-#share-dialog select { margin-top:4px }
-#share-dialog p { font-size:12px; color:#bac0ce; margin:6px 0 10px; line-height:1.5 }
-#share-dialog hr { border:0; border-top:1px solid #444751; margin:12px 0 }
+#share-close { min-width:30px; font-size:17px; padding:2px 7px }
+#share-dialog button { min-height:32px; font-size:12px; flex:none }
+#share-dialog #share-close { font-size:17px }
+#share-mode { display:flex; gap:3px; padding:3px; background:#1e1f22; border-radius:8px; flex:none }
+#share-mode button { flex:1; min-width:0; padding:4px 3px; min-height:30px; background:transparent; color:#b7bcc9 }
+#share-mode button:hover { background:#2b2d31; color:#fff }
+#share-mode button[aria-pressed=true] { background:#454a65; color:#f3f4ff; font-weight:600 }
+#share-scope {
+  display:flex; flex-direction:column; gap:4px; max-height:42vh; min-height:62px;
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; border-radius:7px
+}
+#share-dialog .share-row, #share-dialog .share-children { flex:none }
+#share-dialog .share-row { display:flex; align-items:center; background:#35373d; border-radius:7px; border:1px solid transparent }
+#share-dialog .share-row:hover { background:#404249 }
+#share-dialog .share-row.is-selected { background:#414766; border-color:#757fd6 }
+#share-dialog label { margin:0; display:flex; gap:7px; align-items:center; cursor:pointer; color:#f1f2f6 }
+#share-dialog input[type=checkbox] { width:15px; height:15px; min-height:0; flex:none; margin:0; cursor:pointer; accent-color:#6773f5 }
+#share-dialog .share-group { min-width:0; flex:1; padding:5px 4px 5px 10px; min-height:40px; font-size:13px; font-weight:600 }
+#share-dialog .share-hash { color:#adb4ca; font-size:15px; font-weight:500 }
+#share-dialog .share-name { min-width:0; flex:1; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+#share-dialog .share-count { font-size:11px; font-weight:400; color:#ced2df; white-space:nowrap }
+#share-dialog .share-expand { display:grid; place-items:center; width:32px; background:transparent; margin:0 3px; padding:0 }
+#share-dialog .share-expand:hover { background:#ffffff17 }
+#share-dialog .share-expand:focus-visible { outline-offset:0 }
+#share-dialog .share-expand::before {
+  content:''; display:block; width:7px; height:7px; border-right:1.5px solid; border-bottom:1.5px solid;
+  transform:rotate(-45deg); margin-right:2px
+}
+#share-dialog .share-expand[aria-expanded=true]::before { transform:rotate(45deg); margin:-3px 0 0 }
+#share-dialog .share-children { margin:0 0 1px 17px; padding-left:5px; border-left:1px solid #505360 }
+#share-dialog .share-item { padding:6px 7px; min-height:32px; font-size:12px; border-radius:5px }
+#share-dialog .share-item:hover { background:#383a40 }
+#share-dialog .share-empty, #share-all-note { color:#bbbfcf; font-size:12px; line-height:1.6; padding:7px 5px; flex:none }
+#share-summary { display:flex; flex:none; flex-wrap:wrap; justify-content:space-between; gap:2px 6px; font-size:11px; color:#c2c7da }
+#share-size { color:#c5cbff }
+#share-compression { display:flex; align-items:center; flex:none; gap:6px; padding-top:7px; border-top:1px solid #424551 }
+#share-dialog #share-format {
+  flex:1 1 145px; width:145px; max-width:175px; min-width:0; min-height:30px;
+  height:32px; margin:0; font-size:12px; padding:3px 5px
+}
+#share-format-hint { margin-left:auto; font-size:11px; color:#b5bac7; text-align:right }
+#share-compression.no-originals #share-format-hint { color:#ffd099 }
+#share-dialog #share-export { background:#5865f2; color:#fff; font-weight:600 }
+#share-dialog #share-export:hover:not(:disabled) { background:#4752c4 }
+#share-dialog #share-export, #share-dialog #share-import { min-height:36px; width:100% }
 #share-progress progress { min-width:0; flex:1; accent-color:#8791ff }
-#share-dialog #share-message { margin-bottom:0; color:#c1c7ff; overflow-wrap:anywhere; white-space:pre-line; user-select:text }
-#share-dialog #share-message.error { color:#ffacaf }
+#share-dialog #share-message {
+  flex:none; max-height:38vh; overflow:auto; margin:0; font-size:12px; line-height:1.65; color:#c1c7ff;
+  overflow-wrap:anywhere; white-space:pre-line; user-select:text
+}
+#share-dialog #share-message.error { color:#ffacaf; max-height:4.9em }
 #share-message:empty { display:none }
+@media(max-height:490px), (max-width:355px) {
+  #share-dialog { padding:9px }
+  #share-dialog[open], #share-options { gap:6px }
+  #share-mode button { font-size:11px; min-height:28px }
+  #share-dialog .share-group { min-height:34px }
+  #share-dialog #share-export, #share-dialog #share-import { min-height:32px }
+  #share-summary, #share-format-hint { font-size:10px }
+  #share-dialog #share-format { font-size:11px; height:30px; padding-inline:3px }
+}

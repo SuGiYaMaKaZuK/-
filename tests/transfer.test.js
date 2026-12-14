@@ -32,7 +32,7 @@ async function fixture(t) {
   Groups.assign(state,'image',[image],g.id);
   Groups.assign(state,'image',[path.join(dir,'不要.png')],g.id);
   const window = {
-    CardLibrary:Lib, CardModel:Model, CardMediaGroups:Groups,
+    CardLibrary:Lib, CardModel:Model, CardMediaGroups:Groups, CardMediaLibrary:Media,
     __adobe_cep__:{getSystemPath:()=>path.resolve(__dirname,'..'),evalScript:(script, cb)=>{
       assert.match(script,/CardReveal\.pick(Save|Load)Share\(\)/);
       cb(JSON.stringify(script.includes('pickSaveShare') ? file.slice(0,-6) : file));
@@ -84,7 +84,7 @@ test('group and preset exports exclude other records, placements and unused orig
   Lib.savePreset(state,{name:'別の演出',groupId:'main',project:Model.createProject('cards')});
   await fs.unlink(video);
   for(const scope of ['group:'+group.id,'preset:'+preset.id]){
-    const target = Lib.create(), out=file+scope;
+    const target = Lib.create(), out=file+scope.replace(':','-');
     const result = await transfer.pack(state,scope,out);
     assert.equal(result.files,1);
     await transfer.unpack(out,dest,fn=>fn(target));
@@ -131,7 +131,7 @@ test('corruption, cancellation, conflicts and quota errors leave no partial impo
 
 test('untrusted metadata cannot supply an external path or a file extension outside the media types',async t=>{
   const {transfer,state,file,dest}=await fixture(t);
-  await transfer.pack(state,'all',file);
+  await transfer.pack(state,'all',file,{legacy:true});
   const bytes=await fs.readFile(file), offset=12+bytes.readUInt32LE(8);
   for(const change of [d=>d.bundle.assets[0].mediaPath='../elsewhere',d=>d.files[0].ext='../evil.png',d=>d.files[0].ext='.cmd']){
     const data=JSON.parse(bytes.subarray(12,offset));
@@ -143,4 +143,264 @@ test('untrusted metadata cannot supply an external path or a file extension outs
     await assert.rejects(transfer.unpack(file,dest,assert.fail),/共有ファイル|対象外/);
   }
   await assert.rejects(fs.stat(dest),{code:'ENOENT'});
+});
+
+test('multiple groups and checked individual presets share one portable, lossless selection', async t=>{
+  const {state,transfer,window,source,group,file,image,video,dest} = await fixture(t);
+  const main=Model.createProject('half');
+  Object.assign(main.cards[0],{mediaPath:image,mediaType:'image'});
+  Object.assign(main.cards[1],{mediaPath:video,mediaType:'video',mediaOffset:0.75});
+  Lib.savePreset(state,{groupId:'main',name:'初回',project:main});
+  const extra=Lib.addGroup(state,'予備');
+  const single=Lib.savePreset(state,{groupId:extra.id,name:'進行',project:Model.createProject('pips')});
+  const missing=Model.createProject('highlight');
+  Object.assign(missing.cards[0],{mediaPath:path.join(source,'欠落.png'),mediaType:'image'});
+  Lib.savePreset(state,{groupId:extra.id,name:'対象外',project:missing});
+  const excluded=Lib.addGroup(state,'非公開');
+  Lib.savePreset(state,{groupId:excluded.id,name:'不要',project:missing});
+  window.CardLibraryPanel={getState:()=>state};
+  const scope={groupIds:[group.id,'main','main'],presetIds:[single.id,single.id]};
+  const before=Lib.clone(state);
+  const expected=(await fs.stat(image)).size+(await fs.stat(video)).size;
+  const summary=await window.CardBridge.describeShare(scope,{state});
+  assert.deepEqual(summary,{groups:3,presets:3,files:2,mediaBytes:expected});
+  await assert.rejects(transfer.describe(state,{groupIds:['main','missing']}),/見つかりません/);
+  await assert.rejects(transfer.describe(state,{presetIds:[]}),/保存/);
+  await assert.rejects(transfer.describe(state,'all'),/元の素材/);
+  const originals=await Promise.all([image,video].map(source=>fs.readFile(source)));
+  const result=await transfer.pack(state,scope,file);
+  assert.equal(result.files,2);
+  assert.deepEqual(state,before);
+  await fs.rm(source,{recursive:true});
+  const target=Lib.create();
+  await transfer.unpack(file,dest,fn=>fn(target));
+  assert.deepEqual(target.groups.map(g=>g.name),['Main','配信','予備']);
+  assert.deepEqual(target.presets.map(p=>p.name),['紹介','初回','進行']);
+  assert.equal(target.assets.length,0);
+  assert.equal(target.presets[0].project.cards[4].mediaPath,'');
+  assert.equal(target.presets[0].project.cards[0].mediaPath,target.presets[1].project.cards[0].mediaPath);
+  assert.deepEqual(await Promise.all(target.presets[1].project.cards.map(c=>fs.readFile(c.mediaPath))),originals);
+  assert.equal(target.presets[1].project.cards[1].mediaOffset,0.75);
+});
+
+test('v2 deduplicates file copies and repeated blocks, retaining distinct identities and group assignments', async t=>{
+  const {state,transfer,video,file,dest}=await fixture(t);
+  const old=file+'.v1', copy=video+'-copy.mp4';
+  const block=crypto.randomBytes(1024*1024);
+  const content=Buffer.concat([block,Buffer.alloc(block.length,4),block,Buffer.from('末尾')]);
+  await fs.writeFile(video,content);
+  await fs.copyFile(video,copy);
+  Lib.savePlacement(state,{...state.assets[0],id:null,name:'別の動画',mediaPath:copy,mediaType:'video'});
+  const group=Groups.add(state,'video','別フォルダ');
+  Groups.assign(state,'video',[copy],group.id);
+  const legacy=await transfer.pack(state,'all',old,{legacy:true});
+  const progress=[];
+  const result=await transfer.pack(state,'all',file,{progress:n=>progress.push(n)});
+  assert.ok(progress.at(-1)===100 && progress.every((n,i)=>i===0 || n>progress[i-1]));
+  assert.equal(result.bytes,(await fs.stat(file)).size);
+  assert.equal(result.originalBytes,(await fs.stat(old)).size);
+  assert.ok(result.bytes < legacy.bytes/4);
+  assert.equal(result.deduplicatedBytes,content.length+block.length);
+  for(const [input,signature] of [[file,'NOLAB2'],[old,'NOLAB1']]){
+    assert.equal((await fs.readFile(input)).subarray(0,6).toString(),signature);
+    const target=Lib.create();
+    await transfer.unpack(input,dest,fn=>fn(target));
+    const first=target.presets[0].project.cards[4].mediaPath,second=target.assets[1].mediaPath;
+    assert.notEqual(first,second);
+    assert.notEqual(Groups.groupFor(target,'video',first),Groups.groupFor(target,'video',second));
+    for(const output of [first,second])assert.deepEqual(await fs.readFile(output),content);
+  }
+});
+
+test('v2 validates the compressed index, block references, decoded lengths, signatures and content before committing', async t=>{
+  const z=require('node:zlib');
+  const {transfer,state,file,dest,video}=await fixture(t);
+  const block=Buffer.alloc(1024*1024,7);
+  await fs.writeFile(video,Buffer.concat([block,block,block,Buffer.from('tail')]));
+  await transfer.pack(state,'all',file);
+  const bytes=await fs.readFile(file);
+  const start=bytes.length-36-bytes.readUInt32LE(bytes.length-36);
+  const json=z.brotliDecompressSync(bytes.subarray(start,-36));
+  const original=JSON.parse(json);
+  assert.deepEqual(original.chunks.slice(2,4),[-2,-2]);
+  const resign=body=>Buffer.concat([body,crypto.createHash('sha256').update(body).digest()]);
+  for (const change of [
+    d=>{d.bundle.assets[0].mediaPath='../outside';},d=>{d.files[0].ext='.exe';},
+    d=>{d.chunks[1]=-3;}, d=>{d.chunks[2]=-3;}, d=>{d.chunks[3]=-3;},
+    d=>{d.chunks[4]=-2;},d=>{d.chunks[1]=2**32;},d=>{d.chunks[2]=1.5;},
+    d=>{d.files[1].size=Number.MAX_SAFE_INTEGER;},d=>{d.files[1].size-=1;},
+    d=>{d.chunks.pop();},d=>{d.chunks[0]=0;d.chunks[1]=0;},
+    d=>{d.mediaHash='0'.repeat(64);},d=>{d.bundle.constructor={};}
+  ]) {
+    const data=JSON.parse(json);
+    change(data);
+    const index=z.brotliCompressSync(Buffer.from(JSON.stringify(data)));
+    const length=Buffer.alloc(4);length.writeUInt32LE(index.length);
+    const body=Buffer.concat([bytes.subarray(0,start),index,length]);
+    await fs.writeFile(file,resign(body));
+    await assert.rejects(transfer.unpack(file,dest,assert.fail),/共有ファイル|対象外/);
+    assert.deepEqual(await fs.readdir(dest).catch(()=>[]),[]);
+  }
+  for (const i of [0,8,start-1,start+1,bytes.length-1]){
+    const corrupt=Buffer.from(bytes);
+    corrupt[i]^=1;
+    await fs.writeFile(file,corrupt);
+    await assert.rejects(transfer.unpack(file,dest,assert.fail));
+  }
+  assert.deepEqual(await fs.readdir(dest).catch(()=>[]),[]);
+});
+
+test('bounded expansion, cancellation and failed saves leave no files or imports',async t=>{
+  const {state,transfer,video,dest,file}=await fixture(t);
+  const z=require('node:zlib');
+  await fs.writeFile(video,Buffer.alloc(1024*1024,22));
+  await transfer.pack(state,'all',file);
+  const bytes=await fs.readFile(file);
+  const start=bytes.length-36-bytes.readUInt32LE(bytes.length-36);
+  const data=JSON.parse(z.brotliDecompressSync(bytes.subarray(start,-36)));
+  data.files[1].size=600*1024*1024;
+  data.chunks.push(...Array(599).fill(-2));
+  const index=z.brotliCompressSync(Buffer.from(JSON.stringify(data)));
+  const length=Buffer.alloc(4);length.writeUInt32LE(index.length);
+  const body=Buffer.concat([bytes.subarray(0,start),index,length]);
+  await fs.writeFile(file,Buffer.concat([body,crypto.createHash('sha256').update(body).digest()]));
+  let requested;
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{confirmExpansion:n=>{requested=n;return false;}}),/中止/);
+  assert.equal(requested,data.files[0].size+data.files[1].size);
+  await assert.rejects(fs.stat(dest),{code:'ENOENT'});
+  const c=new AbortController();c.abort();
+  await assert.rejects(transfer.describe(state,'all',{signal:c.signal}),/中止/);
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{signal:c.signal}),/中止/);
+});
+
+test('settings-only transfers discard embedded previews and match renamed originals on the receiving PC',async t=>{
+  const {state,window,file,source,image,video,dest,group}=await fixture(t);
+  const target=Lib.create(), bridge=window.CardBridge;
+  Model.setQuadCount(state.presets[0].project,5);
+  state.presets[0].thumbnail='data:image/png;base64,'+(await fs.readFile(image)).toString('base64');
+  const before=Lib.clone(state);
+  window.CardLibraryPanel={getState:()=>state};
+  const summary=await bridge.transferLibrary({groupIds:[group.id]},{references:true});
+  assert.deepEqual(state,before);
+  assert.equal(summary.references,true);
+  assert.equal(summary.files,2);
+  assert.ok(summary.bytes<4096);
+  const bytes=await fs.readFile(file);
+  assert.equal(bytes.readUInt32LE(bytes.length-36),bytes.length-44);
+  const index=require('node:zlib').brotliDecompressSync(bytes.subarray(8,-36));
+  assert.ok(!index.includes(Buffer.from(source)));
+  assert.ok(!index.includes(Buffer.from('base64,')));
+  const data=JSON.parse(index);
+  assert.deepEqual(data.files.map(f=>f.name),['素材.PNG','紹介.mp4']);
+  assert.deepEqual(data.links,await Promise.all([image,video].map(async original=>
+    crypto.createHash('sha256').update(await fs.readFile(original)).digest('hex'))));
+  await fs.mkdir(dest);
+  const renamed=path.join(dest,'別名.png'), local=path.join(dest,'2026.MP4');
+  await fs.copyFile(image,renamed);
+  await fs.copyFile(video,local);
+  await fs.rm(source,{recursive:true});
+  Media.register(target,[{type:'image',path:renamed,name:'参考画像'}]);
+  window.CardLibraryPanel={getState:()=>target,commit:fn=>fn(target)};
+  const progress=[];
+  const result=await bridge.transferLibrary(null,{
+    progress:(n,stage)=>progress.push([n,stage]),
+    pickMissing:async(count,names)=>{
+      assert.equal(count,1);
+      assert.deepEqual(names,['紹介.mp4']);
+      return [local];
+    }
+  });
+  assert.equal(result.references,true);
+  assert.equal(result.folder,undefined);
+  assert.equal(progress[0][1],'matching');
+  assert.equal(progress.at(-1)[0],100);
+  assert.ok(progress.every(([n],i)=>!i || n>progress[i-1][0]));
+  assert.deepEqual(target.presets[0].project.cards.map(c=>c.mediaPath),[renamed,'','','',local]);
+  assert.equal(target.presets[0].project.cards[4].mediaOffset,2.7);
+  assert.equal(target.presets[0].thumbnail,null);
+  assert.deepEqual((await fs.readdir(dest)).sort(),['2026.MP4','別名.png']);
+  await bridge.transferLibrary(null,{pickMissing:assert.fail});
+  assert.deepEqual(target.presets.map(p=>p.name),['紹介','紹介 (2)']);
+});
+
+test('settings-only matches across folders are atomic, compare bytes and never trust names or unverified requests',async t=>{
+  const {state,transfer,file,source,image,video,dest,group}=await fixture(t);
+  Model.setQuadCount(state.presets[0].project,5);
+  const scope={groupIds:[group.id]};
+  await assert.rejects(transfer.pack(state,'all',file,{references:true}),/グループ/);
+  await assert.rejects(transfer.pack(state,scope,file,{references:true,legacy:true}),/グループ/);
+  await transfer.pack(state,scope,file,{references:true});
+  const copy=path.join(path.dirname(source),'素材.PNG'), unchanged=await fs.readFile(image);
+  const wrong=Buffer.from(unchanged);
+  wrong[wrong.length-1]^=1;
+  await fs.writeFile(copy,wrong);
+  const candidates=()=>[copy,copy,path.join(source,'missing.png'),video,'relative.png',source];
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{candidates}),/一致しないものが1点/);
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{candidates,pickMissing:()=>[copy]}),/一致しないものが1点/);
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{pickMissing:count=>count===2?[image]:null}),/中止/);
+  const cancel=new AbortController();
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{
+    candidates,signal:cancel.signal,progress:n=>{if(n>0)cancel.abort();},pickMissing:assert.fail
+  }),/中止/);
+  const target=Lib.create(), requests=[];
+  await transfer.unpack(file,dest,fn=>fn(target),{pickMissing:(count,names)=>{
+    requests.push([count,names]);
+    return count===2?[image]:[video];
+  }});
+  assert.deepEqual(requests,[[2,['素材.PNG','紹介.mp4']],[1,['紹介.mp4']]]);
+  assert.equal(target.presets.length,1);
+  const bytes=await fs.readFile(file);
+  bytes[bytes.length-1]^=32;
+  await fs.writeFile(file,bytes);
+  await assert.rejects(transfer.unpack(file,dest,assert.fail,{candidates:assert.fail,pickMissing:assert.fail}),/共有ファイル/);
+  await assert.rejects(fs.stat(dest),{code:'ENOENT'});
+});
+
+test('settings-only files match duplicate copies once and never require media for text-only effects',async t=>{
+  const {state,transfer,file,image,dest,group}=await fixture(t);
+  const other=image+'.png';
+  await fs.copyFile(image,other);
+  Object.assign(state.presets[0].project.cards[1],{mediaPath:other,mediaType:'image'});
+  await transfer.pack(state,{groupIds:[group.id]},file,{references:true});
+  const target=Lib.create();
+  await fs.unlink(other);
+  await transfer.unpack(file,dest,fn=>fn(target),{candidates:()=>[image],pickMissing:assert.fail});
+  assert.deepEqual(target.presets[0].project.cards.slice(0,2).map(c=>c.mediaPath),[image,image]);
+  Lib.savePreset(state,{groupId:'main',name:'進行',project:Model.createProject('pips')});
+  const exported=await transfer.pack(state,{groupIds:['main']},file+'.text',{references:true});
+  assert.equal(exported.files,0);
+  await transfer.unpack(file+'.text',dest,fn=>fn(target),{candidates:assert.fail,pickMissing:assert.fail});
+  assert.equal(target.presets[1].name,'進行');
+  await assert.rejects(fs.stat(dest),{code:'ENOENT'});
+});
+
+test('lossless sharing detects a source changing during creation and removes incomplete output',async t=>{
+  const {state,transfer,video,file,group}=await fixture(t);
+  Model.setQuadCount(state.presets[0].project,5);
+  for (const options of [{},{references:true},{legacy:true}]) {
+    let changed=false;
+    await assert.rejects(transfer.pack(state,{groupIds:[group.id]},file,{...options,progress:n=>{
+      if (n>0 && n<100 && !changed) {
+        changed=true;
+        require('node:fs').appendFileSync(video,'changed');
+      }
+    }}),/素材が変更/);
+    assert.ok(changed);
+    await assert.rejects(fs.stat(file),{code:'ENOENT'});
+  }
+});
+
+test('all data supports media and placements even without saved effects',async t=>{
+  const {state,transfer,image,file,dest}=await fixture(t);
+  state.presets=[];
+  const original=await fs.readFile(image), target=Lib.create();
+  const summary=await transfer.pack(state,'all',file);
+  assert.equal(summary.files,1);
+  assert.equal(summary.presets,0);
+  await fs.unlink(image);
+  await transfer.unpack(file,dest,fn=>fn(target));
+  assert.deepEqual(await fs.readFile(target.assets[0].mediaPath),original);
+  assert.equal(target.assets[0].mediaScale,134);
+  const group=target.mediaGroups.image.groups.find(g=>g.name==='立ち絵');
+  assert.equal(Groups.groupFor(target,'image',target.assets[0].mediaPath),group.id);
 });
