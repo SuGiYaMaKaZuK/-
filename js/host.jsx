@@ -75,6 +75,15 @@ var CardReveal = (function () {
                 return '{"ok":true,"inserted":true,"verified":' + (verified ? 'true' : 'false') + ',"videoTrack":' + video + ',"audioTrack":' + audio + ',"startTicks":' + quote(position) + ',"sequenceName":' + quote(seq.name || 'シーケンス') + '}';
             } catch(e) { return error(e); }
         },
+        pickManyMedia: function () {
+            try {
+                var selectedFiles = File.openDialog('画像・動画を選択（複数可）', undefined, true);
+                if (!selectedFiles) return 'null';
+                var names = [];
+                for (var f = 0; f < selectedFiles.length; f++) names.push(selected(selectedFiles[f]));
+                return '[' + names.join(',') + ']';
+            } catch(e) { return error(e); }
+        },
         pickMedia: function () {
             try { return selected(File.openDialog('カードに表示する画像または動画を選択', undefined, false)); } catch(e) { return error(e); }
         },

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const model = require('../js/model'), library = require('../js/library'), media = require('../js/media-library');
+const batch = require('../js/media-batch');
 const renderer = require('../js/render'), {encodePNG} = require('../js/highlight');
 
 test('four-panel templates keep independent settings, reuse saved media, and tile both layouts', () => {
@@ -106,6 +107,20 @@ test('four staggered panels export actual images and video, transparent motion, 
       assert.equal(at(.35,...centers[0])[3],0);
       for(const y of [0,90,91,181])for(let x=0;x<p.width;x++)assert.ok(at(1.6,x,y)[3]>248);
     }
+    // Run an actual batch through the renderer and check the clip's in-point after a swap.
+    const before=library.clone(p);
+    const plan=batch.plan(p,5,0);
+    const images=[red,green,blue,pink].map((rgb,i)=>({type:'image',path:png('一括'+i+'.png',rgb)}));
+    images.splice(2,0,{type:'video',path:video});
+    const placed=batch.stage(plan,images,batch.targets(plan,'motion'),false);
+    Object.assign(p,placed.project);
+    batch.swap(p.cards[3],p.cards[0]);
+    assert.equal(p.cards[0].mediaOffset,.2);
+    const assigned=await render('一括配置');
+    [[53,45],[161,45],[268,45],[80,136],[241,136]].forEach(([x,y],i)=>color(assigned(1.6,x,y),[gold,green,red,blue,pink][i]));
+    color(assigned(.35,268,45),red);
+    assert.equal(assigned(.35,53,45)[3],0);
+    Object.assign(p,before);
     model.setQuadCount(p,4);
     model.applyMotionOrder(p,[0,1,2,3]);
     Object.assign(p.quad,{layout:'columns',angle:10});

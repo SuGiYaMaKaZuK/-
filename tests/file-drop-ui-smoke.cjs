@@ -39,7 +39,10 @@ let browser;
     Object.defineProperty(File.prototype, 'path', { get() { return window.hideNativePath ? '' : (files.find(f => f.name === this.name) || {}).path; } });
     const modules = {
       path: { isAbsolute: p => typeof p === 'string' && p.startsWith('/'), normalize: p => p, basename: p => p.split('/').pop() },
-      fs: { statSync: p => ({ isFile: () => files.some(f => f.path === p) }) },
+      fs: {
+        statSync: p => ({ isFile: () => files.some(f => f.path === p) }),
+        stat: (p, done) => done(null,{ isFile: () => files.some(f => f.path === p), size: 1024 })
+      },
       url: { pathToFileURL: p => { const f = files.find(f => f.path === p); return f || new URL(p, location.href); },
         fileURLToPath: u => decodeURIComponent(new URL(u).pathname) }, process: { env: {} }
     };
@@ -119,14 +122,25 @@ let browser;
   await page.waitForFunction(() => document.getElementById('media-preview-video').videoWidth === 160);
   await page.keyboard.press('Escape');
 
-  // The screenshot's plus accepts exactly one file. An assigned card can be replaced and undone.
+  // A single file applies immediately. Several files start a reversible review at the drop target.
   await page.locator('#library-home-button').click(); await page.locator('#toggle-template-panel').click(); await page.locator('#template-cards').click();
   const thumbs = page.locator('[data-thumb]'), second = thumbs.nth(1), before = await project();
   await drop(second, [image], 'panel-card-drop.png');
   await page.waitForFunction(() => !CardPanel.isMediaPending() && document.querySelectorAll('[data-thumb]')[1].querySelector('img')?.naturalWidth > 0);
   let current = await project(); assert.equal(current.cards[1].mediaPath, image); assert.deepEqual(current.cards[0], before.cards[0]);
   assert.equal(current.cards[1].flipAt,before.cards[1].flipAt);
-  await drop(second, [image,video]); assert.deepEqual(await project(), current); assert.match(await page.locator('#editor-status').textContent(), /1ファイル/);
+  await drop(second, [image,video]); assert.deepEqual(await project(), current);
+  assert.deepEqual(await page.locator('.batch-target').evaluateAll(nodes=>nodes.map(n=>n.value)), ['1','2']);
+  assert.match(await page.locator('#batch-summary').textContent(), /1枠を差し替え/);
+  await page.locator('#batch-rule').selectOption('empty');
+  assert.deepEqual(await page.locator('.batch-target').evaluateAll(nodes=>nodes.map(n=>n.value)), ['2','0']);
+  await page.keyboard.press('Escape'); assert.deepEqual(await project(), current);
+  await drop(second, [video,image]); await page.locator('#batch-apply').click();
+  await page.waitForFunction(() => !CardPanel.isMediaPending());
+  assert.deepEqual((await project()).cards.map(c=>c.mediaPath), ['',video,image]);
+  await page.locator('#undo-edit').click(); assert.deepEqual(await project(), current);
+  await page.locator('#redo-edit').click(); assert.deepEqual((await project()).cards.map(c=>c.mediaPath), ['',video,image]);
+  await page.locator('#undo-edit').click(); assert.deepEqual(await project(), current);
   await drop(second, [video]); await page.waitForFunction(() => !CardPanel.isMediaPending()); assert.equal((await project()).cards[1].mediaType,'video');
   await page.locator('#undo-edit').click(); assert.equal((await project()).cards[1].mediaPath,image);
   await page.locator('#redo-edit').click(); assert.equal((await project()).cards[1].mediaPath,video);

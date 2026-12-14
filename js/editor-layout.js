@@ -67,11 +67,11 @@
       event.preventDefault(); event.stopImmediatePropagation(); extra.open = false; extra.querySelector('summary').focus();
     }
   }, true);
-  window.addEventListener('cardreveal:editor-opened', function () {
+  window.addEventListener('cardreveal:editor-opened', function (event) {
     extra.open = !compact.matches;
     var project = window.CardPanel.getProject();
     var hasSource = window.CardModel.activeCards(project).some(function (card) { return !!card.mediaPath; });
-    show(hasSource ? 'pane-preview' : 'pane-media');
+    show(hasSource || (event.detail && event.detail.preview) ? 'pane-preview' : 'pane-media');
     buttons.forEach(function (button) { $(button.getAttribute('aria-controls')).scrollTop = 0; });
   });
   $('edit-polygon').addEventListener('click', function () {

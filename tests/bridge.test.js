@@ -285,3 +285,37 @@ test('dropped files and local file URIs give the renderer a durable native path,
   assert.throws(() => api.droppedMedia(path.resolve('/tmp/note.txt'), true), /対象外/);
   assert.throws(() => setup({ fs: { statSync: () => ({ isFile: () => false }) } }).api.droppedMedia(url.pathToFileURL(media).href, false), /読み取れません/);
 });
+
+test('multi-file picker handles Japanese paths, cancellation and unsupported files as one selection', async () => {
+  const paths = [path.resolve('/tmp/先頭 #1.png'),path.resolve('/tmp/動画 4.mp4')];
+  const env = setup({nativeDialog:(multiple,directory)=>{
+    assert.equal(multiple,true);
+    assert.equal(directory,false);
+    return {err:0,data:paths};
+  }});
+  const chosen = await env.api.pickMedia(true);
+  assert.deepEqual(Array.from(chosen,m=>m.path),paths);
+  assert.deepEqual(Array.from(chosen,m=>m.type),['image','video']);
+  assert.equal(env.scripts.length,0);
+  assert.equal(await setup({nativeDialog:()=>({err:0,data:[]})}).api.pickMedia(true),null);
+  await assert.rejects(setup({nativeDialog:()=>({err:0,data:[...paths,path.resolve('/tmp/メモ.txt')]})}).api.pickMedia(true),/対象外/);
+  const fallback=setup({host:{pickManyMedia:()=>JSON.stringify(paths)}});
+  assert.deepEqual(Array.from(await fallback.api.pickMedia(true),m=>m.path),paths);
+  assert.equal(await setup({host:{pickManyMedia:()=> 'null'}}).api.pickMedia(true),null);
+  await assert.rejects(setup({host:{pickManyMedia:()=> '["ok",1]'}}).api.pickMedia(true),/一覧/);
+});
+
+test('batch review checks only selected originals and rejects missing, directory and zero-byte inputs', async () => {
+  const checked=[];
+  const {api}=setup({fs:{stat:(file, done)=>{
+    checked.push(file);
+    done(file.endsWith('ない.mov') ? Error('ENOENT') : null, {size:file.endsWith('空.jpg')?0:1024, isFile:()=>!file.endsWith('dir.png')});
+  }}});
+  const valid={path:path.resolve('/tmp/ある.png')};
+  await api.checkMediaFiles([valid]);
+  assert.deepEqual(checked,[valid.path]);
+  for (const name of ['ない.mov','dir.png','空.jpg']) {
+    await assert.rejects(api.checkMediaFiles([valid,{path:path.resolve('/tmp/'+name)}]),e=>e.message.includes(name));
+  }
+  await assert.rejects(api.checkMediaFiles([{path:'invalid/relative.mp4'}]),/場所/);
+});

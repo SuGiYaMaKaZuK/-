@@ -89,6 +89,22 @@ library.savePreset(state, { name: 'カード', groupId: 'main', project: library
     await page.waitForFunction(() => !document.getElementById('assets-library-dialog').open);
     await page.locator('#library-home-button').click();
     await page.locator('[data-open-preset]').click();
+    if (!measureOnly) {
+      await page.locator('#open-batch').click();
+      const picks=page.locator('#batch-library [data-pick]');
+      assert.equal(await picks.count(),24);
+      await picks.first().click();
+      await page.locator('#batch-library').evaluate(el=>{el.scrollTop=el.scrollHeight;});
+      await page.waitForFunction(()=>document.querySelectorAll('#batch-library [data-pick]').length===48);
+      await page.locator('#batch-search').fill('素材199');
+      assert.equal(await picks.count(),1);
+      await picks.first().click();
+      await page.locator('#batch-apply').click();
+      assert.deepEqual(await page.locator('#batch-rows .batch-name').allTextContents(),['素材000','素材199']);
+      await page.keyboard.press('Escape');
+      assert.equal(await picks.count(),0);
+      assert.equal(await page.locator('#batch-rows canvas,#batch-rows img').count(),0);
+    }
     await page.locator('#open-sabu-picker').click();
     await page.locator('#sabu-picker-search').fill('素材199');
     assert.equal(await page.locator('[data-sabu-apply]').count(), 1);

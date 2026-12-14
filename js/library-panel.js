@@ -47,7 +47,7 @@
     $('main-search').closest('.gallery-heading').hidden=!allItems.length && !query;
     $('saved-count').hidden=!query;
     $('saved-count').textContent=query?items.length+'/'+allItems.length:allItems.length;$('empty-group').hidden=!!allItems.length || !available;$('main-search-empty').hidden=!query || !!items.length || !allItems.length;
-    $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+modeName(p.project)+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の名前・グループ・削除" title="名前・グループ・削除">⋯</button></article>';}).join('');
+    $('saved-gallery').innerHTML=items.map(function(p){var info=modes[mode(p.project)];return '<article class="preset-tile" style="--preset-accent:'+info.accent+'"><button class="preset-open" title="'+(mode(p.project)==='pips'?'クリックで編集':'クリックで編集 · 素材をドロップしてコピーを作成')+'" data-open-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'を編集"><span class="preset-art"><span class="preset-mode-badge">'+modeName(p.project)+'</span></span><span class="preset-title">'+text(p.name)+'</span></button><button class="preset-menu" data-manage-preset="'+text(p.id)+'" aria-label="'+text(p.name)+'の複製・名前・グループ・削除" title="複製・名前・グループ・削除">⋯</button></article>';}).join('');
     Array.from($('saved-gallery').querySelectorAll('.preset-art')).forEach(function(art,index){
       var preset=items[index];
       if(typeof preset.thumbnail==='string' && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(preset.thumbnail)){
@@ -77,16 +77,30 @@
   function updateEditorState(){if(!$('editor-dialog').open)return;if(!editingName && $('editor-title').textContent!==modeName(Panel.getProject()))$('editor-title').textContent=modeName(Panel.getProject());var changed=hasEditorChanges(),existing=state.presets.some(function(p){return p.id===editingId;});var label=existing?(changed?'未保存の変更':'保存済み'):'未保存';if($('editor-dirty').textContent!==label)$('editor-dirty').textContent=label;$('editor-title').title=$('editor-title').textContent+' · '+$('editor-source').textContent;$('editor-dirty').classList.toggle('unsaved',!existing || changed);$('editor-save-label').textContent=existing?'変更を保存':'グループに保存';$('save-to-group').title=existing?'変更を保存して編集を続ける（Ctrl+S）':'名前とグループを選んで保存（Ctrl+S）';$('save-copy').title='別名で保存（Ctrl+Shift+S）';}
   function scheduleUpdate(){if(updatePending || !$('editor-dialog').open)return;updatePending=true;requestAnimationFrame(function(){updatePending=false;updateEditorState();});}
   ['input','change','click','pointerup'].forEach(function(type){document.addEventListener(type,scheduleUpdate);});window.addEventListener('cardreveal:state',scheduleUpdate);
-  function showEditor(){
+  function showEditor(preview){
     $('editor-title').textContent=editingName || modeName(Panel.getProject());$('editor-source').textContent=editingId?'保存した演出を編集':'元の演出から新しく作成';$('editor-save-label').textContent=editingId?'変更を保存':'グループに保存';
     if(!$('editor-dialog').open)$('editor-dialog').showModal();
-    window.dispatchEvent(new CustomEvent('cardreveal:editor-opened'));
+    window.dispatchEvent(new CustomEvent('cardreveal:editor-opened',{detail:{preview:!!preview}}));
     requestAnimationFrame(function(){Panel.fit();Panel.draw();$('editor-title').tabIndex=-1;$('editor-title').focus();});syncBusy();
   }
-  function replace(project,presetId,label){
-    if(Panel.isBusy() || timelineBusy)return;
-    if($('editor-dialog').open && Panel.isDirty() && !window.confirm('現在の編集を保存せず、別の演出を開きますか？'))return;
-    try{opening=true;Panel.setProject(Lib.clone(project));editingId=presetId || null;editingName=label || '';editorBaseline=JSON.stringify(Panel.getProject());showEditor();if(!presetId)status('');}catch(error){fail(error);}finally{opening=false;}
+  function replace(project,presetId,label,batch) {
+    if(Panel.isBusy() || timelineBusy)return false;
+    if($('editor-dialog').open && Panel.isDirty() && !window.confirm('現在の編集を保存せず、別の演出を開きますか？'))return false;
+    try {
+      opening=true;
+      Panel.setProject(Lib.clone(project),!!batch);
+      editingId=presetId || null;
+      editingName=label || '';
+      editorBaseline=JSON.stringify(Panel.getProject());
+      if (batch) Panel.placeBatch(batch,batch.asCopy);
+      showEditor(!!batch);
+      if(!presetId && !batch)status('');
+      return true;
+    } catch(error) {
+      if (batch) throw error;
+      fail(error);
+      return false;
+    } finally { opening=false; }
   }
   document.querySelectorAll('[data-template-mode]').forEach(function(button){button.addEventListener('click',function(){if(Panel.isBusy() || timelineBusy)return;replace(Lib.baseProject(button.dataset.templateMode),null,'');});});
   window.addEventListener('cardreveal:project-loaded',function(){if(opening)return;editingId=null;editingName='';editorBaseline=JSON.stringify(Panel.getProject());showEditor();});
@@ -143,11 +157,63 @@
     if(open){var p=state.presets.find(function(p){return p.id===open.dataset.openPreset;});if(p){replace(p.project,p.id,p.name);status('「'+p.name+'」を開きました。変更は保存するまで元の演出に反映されません。');}}
     else if(manage){var item=state.presets.find(function(p){return p.id===manage.dataset.managePreset;});if(!item)return;managingId=item.id;$('manage-name').value=item.name;groupOptions($('manage-group'),item.groupId);$('manage-error').textContent='';$('manage-dialog').showModal();}
   });
+  function copyName(item) {
+    var base=item.name.slice(0,36).trim()+' コピー';
+    return Lib.availableName(base,state.presets.filter(function(p){return p.groupId===state.activeGroupId;}).map(function(p){return p.name;}));
+  }
+  $('copy-preset').addEventListener('click',function(){
+    if(Panel.isBusy() || timelineBusy)return;
+    var item=state.presets.find(function(p){return p.id===managingId;});
+    if(!item){$('manage-error').textContent='元の演出が見つかりません。';return;}
+    $('manage-dialog').close();
+    if(replace(item.project,null,copyName(item)))status('コピーを編集中です。元の演出は変わりません。');
+  });
+  function openWithFiles(files,button) {
+    var item=state.presets.find(function(p){return p.id===button.dataset.openPreset;});
+    if (!item && !button.dataset.templateMode) {
+      window.CardMediaDrop.release(files);
+      status('元の演出が見つかりません。',true);
+      return;
+    }
+    var draft=item ? Lib.clone(item.project) : Lib.baseProject(button.dataset.templateMode);
+    window.CardBatchPanel.open({
+      project:draft, files:files, start:0, asCopy:!!item, destination:item ? item.name : button.getAttribute('aria-label'), error:fail,
+      apply:function(batch) {
+        batch.asCopy=!!item;
+        if (!replace(draft,null,item ? copyName(item) : '',batch)) throw new Error('操作が終わってからもう一度お試しください。');
+        if(!item)window.CardDiscordUI.showView('effects');
+        if(item)status('コピーに配置しました。元の演出は変わりません。');
+      }
+    });
+  }
+  window.CardMediaDrop.bind(document.querySelector('.library-home'),{
+    multiple:true, limit:12,
+    available:function(){return !Panel.isBusy() && !timelineBusy && !document.querySelector('dialog[open]');},
+    target:function(el){return el.closest('[data-open-preset],[data-template-mode]');},
+    receive:openWithFiles, error:fail
+  });
   $('manage-form').addEventListener('submit',function(event){event.preventDefault();if(Panel.isBusy() || timelineBusy)return;try{transaction(function(next){Lib.editPreset(next,managingId,$('manage-name').value,$('manage-group').value);});$('manage-dialog').close();status('演出の名前と保存先を変更しました。');}catch(error){$('manage-error').textContent=error.message || String(error);}});
   $('delete-preset').addEventListener('click',function(){if(Panel.isBusy() || timelineBusy)return;var item=state.presets.find(function(p){return p.id===managingId;});if(!item || !window.confirm('「'+item.name+'」を削除しますか？'))return;try{transaction(function(next){Lib.removePreset(next,managingId);});$('manage-dialog').close();status('保存した演出を削除しました。');}catch(error){$('manage-error').textContent=error.message || String(error);}});
   document.querySelectorAll('[data-close-dialog]').forEach(function(button){button.addEventListener('click',function(){$(button.dataset.closeDialog).close();});});
-  function commitFocusedInput(){var active=document.activeElement;if(!active || !$('editor-dialog').contains(active) || !active.matches('input,select'))return true;if(active.type==='number' && (active.value==='' || !Number.isFinite(Number(active.value)))){status('数値を入力してから保存してください。',true);return false;}var id=active.id,field=active.dataset.field,card=active.dataset.card;active.dispatchEvent(new Event('change',{bubbles:true}));var next=id?$(id):(field?Array.from(document.querySelectorAll('[data-field]')).find(function(el){return el.dataset.field===field && el.dataset.card===card;}):null);if(next)next.focus({preventScroll:true});return true;}
-  document.addEventListener('keydown',function(event){if(!(event.ctrlKey || event.metaKey) || event.altKey)return;var key=event.key.toLowerCase();if(key==='f' && !document.querySelector('dialog[open]')){event.preventDefault();$('main-search').focus();$('main-search').select();return;}if(key!=='s' || $('sabu-dialog').open || $('font-dialog').open)return;event.preventDefault();if(Panel.isBusy() || $('sabu-picker-dialog').open)return;if($('save-dialog').open){$('save-form').requestSubmit();return;}if($('close-editor-dialog').open){saveAndClose();return;}if(!$('editor-dialog').open || !commitFocusedInput())return;if(event.shiftKey)openSave(true);else saveCurrent();});
+  function commitFocusedInput() {
+    var active=document.activeElement;
+    if(!active || !$('editor-dialog').contains(active) || !active.matches('input,select,textarea'))return true;
+    if(active.type==='number' && (active.value==='' || !Number.isFinite(Number(active.value)))) {
+      status('数値を入力してから保存してください。',true);
+      return false;
+    }
+    // Blur lets Chromium commit a pending change once. A synthetic change can rebuild
+    // the focused input and fire its native change in the middle of that rebuild.
+    var id=active.id,field=active.dataset.field,card=active.dataset.card;
+    active.blur();
+    var next=active.isConnected ? active : id ? $(id) : null;
+    if(!next && field) next=Array.from(document.querySelectorAll('[data-field]')).find(function(el){
+      return el.dataset.field===field && el.dataset.card===card;
+    });
+    if(next)next.focus({preventScroll:true});
+    return true;
+  }
+  document.addEventListener('keydown',function(event){if(!(event.ctrlKey || event.metaKey) || event.altKey)return;var key=event.key.toLowerCase();if(key==='f' && !document.querySelector('dialog[open]')){event.preventDefault();$('main-search').focus();$('main-search').select();return;}if(key!=='s' || $('sabu-dialog').open || $('font-dialog').open)return;if($('batch-dialog').open){event.preventDefault();return;}event.preventDefault();if(Panel.isBusy() || $('sabu-picker-dialog').open)return;if($('save-dialog').open){$('save-form').requestSubmit();return;}if($('close-editor-dialog').open){saveAndClose();return;}if(!$('editor-dialog').open || !commitFocusedInput())return;if(event.shiftKey)openSave(true);else saveCurrent();});
   window.addEventListener('storage',function(event){if(event.key!==Lib.key || Panel.isBusy())return;try{state=Lib.load(localStorage);available=true;libraryChanged();}catch(error){fail(error);}});
   // The navigation only needs group metadata and media references, never project or thumbnail copies.
   function getMediaView(){

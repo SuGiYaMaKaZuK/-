@@ -1,0 +1,124 @@
+/* The source list keeps a single toolbar when docked in a narrow panel. */
+#pane-media .media-tools {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px; margin:0 0 6px;
+}
+#pane-media .media-tools button {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-height:30px; font-size:11px; padding:3px 7px; white-space:nowrap;
+}
+#pane-media .media-tools .ui-icon { width:15px; height:15px; flex:none }
+#pane-media .media-tools #open-batch { background:#42496a; color:#ecedff }
+#pane-media .media-tools #open-batch:hover { background:#505b94 }
+#pane-media .media-tools #card-count-control {
+  flex:none; width:auto; gap:4px; margin:0; font-size:11px; white-space:nowrap;
+}
+#pane-media .media-tools #card-count { min-width:0; width:42px; padding:3px; height:30px }
+#pane-media .media-tools #detach-card-media { margin:0 0 0 auto; width:auto; color:#ffb8b8 }
+#pane-media .source-thumb[draggable=true] { cursor:grab }
+#pane-media .source-thumb[draggable=true]:active { cursor:grabbing }
+#pane-media .card-row.swap-over, #pane-media .card-row.file-drag-over {
+  background:#474e78; border-color:#b4bcff;
+}
+#pane-media .card-row.swap-over .source-thumb::after, .discord-ui .base-template.file-drag-over::after,
+.discord-ui [data-open-preset].file-drag-over::after {
+  content:'交換'; position:absolute; inset:0; display:grid; place-items:center;
+  pointer-events:none; background:#292d50d9; color:#fff; font-size:12px; font-weight:600;
+}
+.discord-ui .base-template, .discord-ui [data-open-preset] { position:relative }
+.discord-ui .base-template.file-drag-over::after, .discord-ui [data-open-preset].file-drag-over::after {
+  content:'素材を配置'; border:2px solid #b1baff; border-radius:7px; padding:4px;
+}
+.discord-ui [data-open-preset].file-drag-over::after { content:'コピーに配置' }
+#copy-preset { width:100%; margin-top:8px; background:#42496a; color:#f2f3ff }
+@media(min-width:881px) {
+  #pane-media .media-tools #open-batch .ui-icon { display:none }
+  #pane-media .media-tools button { padding-inline:5px }
+}
+@media(max-width:880px) {
+  #pane-media .media-tools { gap:8px }
+  #pane-media .media-tools button { min-height:32px; padding:4px 10px; font-size:12px }
+}
+
+.discord-ui #batch-dialog {
+  color:#eff0f5; background:#2b2d31; border:1px solid #484b57; border-radius:11px;
+  padding:0; width:min(418px,calc(100vw - 14px)); max-width:none;
+  max-height:calc(100vh - 14px); overflow:hidden;
+}
+#batch-dialog[open] { display:flex; flex-direction:column }
+#batch-dialog header, #batch-dialog footer {
+  flex:none; display:flex; align-items:center; gap:8px; padding:7px 12px;
+  background:#25262b;
+}
+#batch-dialog header { border-bottom:1px solid #393b45 }
+#batch-title { margin:0; font-size:14px; font-weight:650 }
+#batch-count { font-size:11px; color:#c2c9ff; background:#404669; padding:2px 7px; border-radius:10px }
+#batch-title, #batch-count, #batch-close { flex:none }
+#batch-destination { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:11px; color:#b3b8c9 }
+#batch-destination:empty { display:none }
+#batch-close { min-width:30px; min-height:30px; padding:0; margin-left:auto; font-size:17px }
+#batch-source, #batch-review { display:flex; flex-direction:column; gap:8px; min-height:0; padding:10px 12px }
+#batch-source.file-drag-over, #batch-dialog.file-drag-over #batch-source { outline:2px dashed #bdc2ff; outline-offset:-5px }
+#batch-dialog .batch-scroll {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:4px; min-height:0;
+  overflow:auto; overscroll-behavior:contain; max-height:52vh; scrollbar-width:thin;
+}
+#batch-dialog #batch-library { grid-template-columns:repeat(2,minmax(0,1fr)); min-height:48px }
+#batch-dialog .batch-more { grid-column:1 / -1; font-size:12px }
+#batch-dialog .batch-empty {
+  grid-column:1 / -1; margin:0; color:#b3b8c9; font-size:12px; text-align:center;
+  padding:14px 2px; border:1px dashed #56596b; border-radius:6px;
+}
+#batch-search, #batch-browse { width:100%; flex:none; min-height:32px; font-size:12px }
+#batch-browse { background:#454c72; color:#efefff }
+#batch-dialog .batch-controls { display:grid; flex:none; grid-template-columns:minmax(0,1fr) auto auto; gap:5px }
+#batch-dialog button, #batch-dialog select { min-height:30px }
+#batch-dialog select { width:100%; min-width:0; padding-inline:6px; background:#222328; font-size:12px }
+#batch-dialog .batch-controls button { font-size:12px; padding-inline:9px }
+#batch-dialog .batch-item {
+  display:flex; align-items:center; gap:8px; padding:5px; background:#34363d;
+  min-height:46px; text-align:left; border:1px solid transparent; border-radius:7px;
+}
+#batch-dialog button.batch-item:hover { background:#40434c }
+#batch-dialog button[aria-pressed=true] { background:#454c79; border-color:#929af3; color:white }
+#batch-dialog button.batch-item:focus-visible { outline-offset:-2px }
+#batch-dialog .batch-thumb {
+  display:grid; place-items:center; overflow:hidden; width:42px; height:34px; flex:none;
+  border-radius:4px; color:#bdc2ff; background:#1d1e23; font-size:10px;
+}
+#batch-dialog .batch-thumb.is-video { background:#262941; color:#ced2ff; font-size:13px }
+#batch-dialog .batch-thumb img { width:100%; height:100%; min-height:0; object-fit:contain; pointer-events:none }
+#batch-dialog .batch-file, #batch-dialog .batch-name { min-width:0; flex:1 }
+#batch-dialog .batch-name, #batch-dialog .batch-current {
+  display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:1.45;
+}
+#batch-dialog .batch-current { color:#ffc38b; font-size:10px }
+#batch-dialog .batch-target { width:34%; flex:none }
+#batch-dialog .batch-rank { font-size:12px; color:#c3c7e1; font-variant-numeric:tabular-nums }
+#batch-dialog [aria-pressed=true] .batch-rank { color:white; font-weight:700 }
+#batch-align { display:flex; align-items:center; gap:6px; font-size:12px; margin:0; flex:none }
+#batch-align input { margin:0; width:auto }
+#batch-error, #batch-summary { font-size:12px; line-height:1.4; flex:none; color:#c9cded; overflow-wrap:anywhere }
+#batch-error { margin:0 12px 8px; max-height:3em; overflow:auto; color:#ffb5b4 }
+#batch-error:empty, #batch-summary:empty { display:none }
+#batch-dialog footer { justify-content:flex-end; border-top:1px solid #3b3e48 }
+#batch-dialog footer button { min-height:32px; font-size:12px; padding:4px 14px }
+#batch-apply { background:#5865f2; color:#fff }
+#batch-apply:hover:not(:disabled) { background:#4752c4 }
+@media(max-width:380px) {
+  #batch-dialog #batch-library { grid-template-columns:minmax(0,1fr) }
+  #batch-dialog .batch-item { gap:6px }
+  #batch-dialog .batch-target { width:36%; font-size:11px }
+}
+@media(max-height:460px) {
+  #batch-source, #batch-review { gap:5px; padding:6px 8px }
+  #batch-dialog header, #batch-dialog footer { padding:5px 8px }
+  #batch-dialog .batch-item { min-height:40px; padding:3px }
+  #batch-dialog .batch-thumb { height:30px }
+}
+
+.has-video-frame { position:relative; overflow:hidden }
+.has-video-frame canvas { display:block; width:100%; height:100%; object-fit:cover; pointer-events:none }
+.has-video-frame::before {
+  content:'▶'; position:absolute; left:2px; bottom:2px; padding:1px 3px; border-radius:3px;
+  background:#101118bd; color:#fff; font-size:9px; line-height:1.25; pointer-events:none;
+}

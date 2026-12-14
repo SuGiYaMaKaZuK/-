@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.37.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.38.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -108,7 +108,8 @@
         try {
           var value = JSON.parse(result);
           if (value && value.ok === false) { var failure = new Error(value.error || 'Premiere Proとの通信に失敗しました。'); failure.stage=value.stage; throw failure; }
-          if (/^pick/.test(method) && value !== null && typeof value !== 'string') throw new Error('ホストから不正なファイル選択結果が返されました。');
+          if (method === 'pickManyMedia' && value !== null && (!Array.isArray(value) || !value.every(function (name) { return typeof name === 'string'; }))) throw new Error('選択したファイルの一覧を取得できません。');
+          if (/^pick/.test(method) && method !== 'pickManyMedia' && value !== null && typeof value !== 'string') throw new Error('ホストから不正なファイル選択結果が返されました。');
           if (method === 'importRendered' && (!value || value.ok !== true)) throw new Error('ホストから読み込みの完了を確認できませんでした。');
           if (method === 'revealOutput' && (!value || value.ok !== true)) throw new Error('ホストからフォルダーの表示を確認できませんでした。');
           if (method === 'titleContext' && (!value || value.ok !== true || !Array.isArray(value.videoTracks))) throw new Error('ホストからトラック情報を確認できませんでした。');
@@ -138,6 +139,21 @@
     }
     return info;
   };
+  // Check the chosen originals asynchronously. A missing source must not replace a working slot.
+  api.checkMediaFiles = async function (files) {
+    var issues = await Promise.all(files.map(function (file) {
+      return new Promise(function (resolve) {
+        var info = localMedia(file.path);
+        fs.stat(info.path, function (error, stat) {
+          if (error || !stat || !stat.isFile()) resolve('「' + info.name + '」が見つかりません。元ファイルの場所を確認してください。');
+          else if (!stat.size) resolve('「' + info.name + '」は空のファイルです。別の素材を選んでください。');
+          else resolve(null);
+        });
+      });
+    }));
+    var issue = issues.find(Boolean);
+    if (issue) throw new Error(issue);
+  };
   function ffmpegPath() {
     var candidates = [path.join(root, 'bin', 'ffmpeg.exe')];
     if (nodeProcess.env.CARD_REVEAL_FFMPEG) candidates.push(nodeProcess.env.CARD_REVEAL_FFMPEG);
@@ -147,20 +163,21 @@
     for (var i = 0; i < candidates.length; i++) if (fs.existsSync(candidates[i]) && fs.statSync(candidates[i]).isFile()) return candidates[i];
     throw new Error('FFmpegが見つかりません。install-windows.ps1を実行し直すか、binフォルダーにffmpeg.exeを置いてPremiere Proを再起動してください。');
   }
-  api.pickMedia = async function () {
+  api.pickMedia = async function (multiple) {
+    multiple = multiple === true;
     var result;
     var nativeFS = window.cep && window.cep.fs;
     if (nativeFS && typeof nativeFS.showOpenDialog === 'function') {
       // Use CEP's native picker directly. Premiere's ExtendScript File dialog
       // is not needed for selecting panel media.
-      var selection = nativeFS.showOpenDialog(false, false, '画像または動画を選択', '', ['png','jpg','jpeg','webp','bmp','tif','tiff','mp4','mov','m4v','avi','mkv','webm','mts','m2ts','mxf']);
+      var selection = nativeFS.showOpenDialog(multiple, false, multiple ? '画像・動画を選択（複数可）' : '画像または動画を選択', '', ['png','jpg','jpeg','webp','bmp','tif','tiff','mp4','mov','m4v','avi','mkv','webm','mts','m2ts','mxf']);
       if (!selection || selection.err !== 0 || !Array.isArray(selection.data)) throw new Error('ファイル選択画面を開けませんでした。パネルを閉じて開き直してください。' + (selection && typeof selection.err === 'number' ? '（CEPエラー ' + selection.err + '）' : ''));
-      result = selection.data[0] || null;
+      result = multiple ? selection.data : selection.data[0] || null;
     } else {
-      result = await host('pickMedia');
+      result = await host(multiple ? 'pickManyMedia' : 'pickMedia');
     }
-    if (!result) return null;
-    return localMedia(result);
+    if (!result || (multiple && !result.length)) return null;
+    return multiple ? result.map(localMedia) : localMedia(result);
   };
   api.previewAlpha = async function (filePath, size, time, signal) {
     if (!path.isAbsolute(filePath) || !Number.isInteger(size.width) || !Number.isInteger(size.height) ||

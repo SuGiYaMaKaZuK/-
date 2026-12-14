@@ -26,11 +26,15 @@
     var hints = bridge.hasHost && (!files.length || files.some(function (file) { return !file.path; })) ? pathHints(transfer) : [];
     var count = files.length || hints.length;
     if (!count) throw new Error('エクスプローラーから画像・動画ファイルをドロップしてください。');
+    if (options.limit && count > options.limit) throw new Error('一度に選べる素材は' + options.limit + '点までです。');
     if (!options.multiple && count !== 1) throw new Error('この枠には画像か動画を1ファイルずつドロップしてください。');
     if (!files.length) return hints.map(function (path) { return bridge.droppedMedia(path, false); });
-    return files.map(function (file, index) {
-      var type = bridge.mediaTypeForName(file.name);
+    // Reject the entire selection before allocating any browser preview URLs.
+    files.forEach(function (file) {
+      bridge.mediaTypeForName(file.name);
       if (file.size === 0) throw new Error('「' + file.name + '」は空のファイルです。素材を確認してください。');
+    });
+    return files.map(function (file, index) {
       if (bridge.hasHost) {
         var path = file.path || (hints.length === count && hints[index]);
         if (path) {
@@ -40,7 +44,7 @@
         throw new Error('元ファイルの場所を取得できません。エクスプローラーからドロップするか、素材選択ボタンを使ってください。');
       }
       if (options.persistent) throw new Error('素材を登録するには、Premiere Pro内のパネルにファイルをドロップしてください。');
-      return { path: '', type: type, name: file.name, url: URL.createObjectURL(file), objectURL: true };
+      return { path: '', type: bridge.mediaTypeForName(file.name), name: file.name, url: URL.createObjectURL(file), objectURL: true };
     });
   }
   function bind(container, options) {
@@ -65,7 +69,7 @@
     container.addEventListener('drop', function (event) {
       var target = locate(event);
       clear();
-      if (!target) return;
+      if (!target || !offered(event.dataTransfer)) return;
       event.preventDefault();
       event.stopPropagation();
       try { options.receive(read(event.dataTransfer, options), target); }
@@ -75,5 +79,11 @@
     window.addEventListener('drop', clear, true);
     window.addEventListener('blur', clear);
   }
-  window.CardMediaDrop = { bind: bind };
+  function fromInput(files) {
+    return read({files:files, getData:function () { return ''; }}, {multiple:true, limit:12});
+  }
+  function release(files) {
+    (files || []).forEach(function (file) { if (file.objectURL) URL.revokeObjectURL(file.url); });
+  }
+  window.CardMediaDrop = { bind: bind, fromInput:fromInput, release:release };
 }());
