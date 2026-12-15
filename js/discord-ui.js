@@ -30,7 +30,7 @@
     document.querySelectorAll('[data-library-view]').forEach(function (button) { if (button.dataset.libraryView === next) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
     $('workspace-title').textContent = next === 'templates' ? '元素材' : next === 'effects' ? '作成済みの素材' : next === 'videos' ? '動画' : '画像';
     $('media-import-status').hidden = true; closeNavigation(); sync();
-    if (focus) (next === 'templates' ? $('tool-search') : isMedia() ? $('media-collection-search') : !$('empty-group').hidden ? $('empty-open-templates') : $('main-search')).focus({ preventScroll: true });
+    if (focus) (next === 'templates' ? $('template-cards') : isMedia() ? $('media-collection-search') : !$('empty-group').hidden ? $('empty-open-templates') : $('main-search')).focus({ preventScroll: true });
   }
   function assignmentMap(section) { var map = Object.create(null); section.assignments.forEach(function (item) { map[item.mediaPath] = item.groupId; }); return map; }
   function groupId(section, map, path) { return map[path] || section.groups[0].id; }

@@ -15,7 +15,7 @@ async function stamp(file) {
 }
 
 function fontStamp(project, options) {
-  if (!model.studio.has(project.mode) && !['mystery','relic','pips','showcase','gallery'].includes(project.mode)) return '';
+  if (!['mystery','relic','pips','showcase','gallery'].includes(project.mode)) return '';
   if (options.fontsReady && !options.fontsReady()) return null;
   // Font family names alone do not identify the glyphs currently installed.
   // Sample the actual text renderer at output resolution with no external media.
@@ -24,22 +24,7 @@ function fontStamp(project, options) {
     const ctx = canvas.getContext('2d',{willReadFrequently:true});
     const hash = createHash('sha256');
     function sample() { hash.update(ctx.getImageData(0,0,canvas.width,canvas.height).data); }
-    if (model.studio.has(project.mode)) {
-      // Also cover glyphs that are not displayed on the preview frame.
-      const scene=require('./studio-scenes');
-      scene.draw(ctx,project,model.studio.sampleTime(project),[],options.createCanvas);
-      sample();
-      const s=project[project.mode];
-      const text=Object.values(s).filter(a=>typeof a==='string').join('')+'0123456789:.,';
-      const glyphs=Array.from(new Set(Array.from(text))).join('');
-      ctx.font='700 38px '+require('./fonts').textFamily(s.font,glyphs,'Arial,sans-serif');
-      ctx.fillStyle='#ffffff';ctx.textAlign='left';ctx.textBaseline='top';
-      for (let i=0;i<glyphs.length;i+=24) {
-        ctx.clearRect(0,0,project.width,project.height);
-        ctx.fillText(glyphs.slice(i,i+24),0,0,Math.min(project.width,1050));
-        hash.update(ctx.getImageData(0,0,Math.min(project.width,1050),52).data);
-      }
-    } else if (project.mode==='mystery') {
+    if (project.mode==='mystery') {
       const scene=require('./mystery');
       scene.draw(ctx,project,2,[]); sample();
       ctx.clearRect(0,0,canvas.width,canvas.height);

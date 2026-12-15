@@ -8,13 +8,11 @@
 
   // A review never edits the source project. It can start in the editor or on a library tile.
   function capacity(project) {
-    if (project.mode === 'ranking') return 5;
     if (project.mode === 'cards') return 12;
     if (project.mode === 'quad') return 5;
     return Model.activeCards(project).length;
   }
   function labels(project) {
-    if (Model.studio.has(project.mode)) return Model.studio.labels(project);
     const count = Model.activeCards(project).length;
     if (project.mode === 'half') return project.half.layout === 'rows' ? ['上', '下'] : ['左', '右'];
     if (project.mode === 'gallery' || project.mode === 'trapezoid') return ['左', '中央', '右'];
@@ -45,7 +43,6 @@
     const total = append ? previous + count : count;
     if (total > previous) {
       if (draft.mode === 'quad') Model.setQuadCount(draft, 5);
-      else if (draft.mode === 'ranking') draft.ranking.count=total;
       else {
         Model.resizeCards(draft, total);
         const end = Math.max(...draft.cards.map(c => Math.max(c.dropAt + draft.dropDuration, c.flipAt + draft.flipDuration)));
@@ -71,9 +68,7 @@
     } else if (rule === 'motion' && slots.length > 1) {
       // Mystery cards can also be retimed individually, independently from their entry sequence.
       const p = plan.project;
-      const motion=Model.motionOrder(p);
-      // Comparison inputs begin together. Always place the before source first.
-      ordered = motion.length===slots.length ? motion : slots;
+      ordered = Model.motionOrder(p);
       if (p.mode === 'mystery') {
         const times = Model.mysteryOpenTimes(p.mystery);
         ordered.sort((a, b) => times[a] - times[b]);

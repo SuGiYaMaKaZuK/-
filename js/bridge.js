@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.40.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.39.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -39,7 +39,6 @@
   };
   api.sampleProject = async function (mode, count) {
     var project = window.CardModel.createProject(mode);
-    if (window.CardModel.studio.has(mode)) return project;
     if (mode==='quad' && count===5) window.CardModel.setQuadCount(project,5);
     var examples = [
       { file: 'boss.png', name: 'ボス' },
@@ -287,27 +286,6 @@
     var result = await host('revealOutput', [outputFilePath(outputPath)]);
     return result.folderPath;
   };
-  api.pickSubtitle = async function () {
-    var file=await host('pickSubtitle');
-    if(!file)return null;
-    if(!path.isAbsolute(file) || !/\.(srt|txt)$/i.test(file))throw new Error('SRTかTXTの原稿を選んでください。');
-    var stats=await fs.promises.stat(file);
-    if(!stats.isFile() || stats.size>256*1024)throw new Error('256KB以下の原稿を選んでください。');
-    return {name:path.basename(file),data:await fs.promises.readFile(file)};
-  };
-  api.saveSubtitle = async function (text) {
-    if(typeof text!=='string' || text.length>32000)throw new Error('字幕の内容を確認してください。');
-    var file=await host('pickSaveSubtitle');
-    if(!file)return null;
-    if(!path.isAbsolute(file))throw new Error('保存先の場所を確認できません。');
-    if(!/\.srt$/i.test(file))file+='.srt';
-    try { await fs.promises.writeFile(file,'\uFEFF'+text,{flag:'wx',encoding:'utf8'}); }
-    catch(e) {
-      if(e.code==='EEXIST')throw new Error('同名の字幕があります。別の名前で保存してください。');
-      throw e;
-    }
-    return file;
-  };
   function libraryTransfer() {
     return nodeRequire(path.join(root, 'js', 'transfer.js'))(
       window.CardLibrary, window.CardModel, window.CardMediaGroups, api.mediaTypeForName
@@ -351,36 +329,9 @@
     return value;
   };
   var exportMovie;
-  function checkRenderLock() {
+  api.render = async function (project, onProgress, forceRender) {
     if (activeController) throw new Error('書き出し中です。完了またはキャンセルしてからお試しください。');
     if (activeTitleInsertion) throw new Error('テロップを挿入中です。完了してからお試しください。');
-  }
-  async function writeMovie(project,output,onProgress,forceRender,importAfter) {
-    outputFilePath(output);
-    var normalized = path.resolve(output).toLowerCase();
-    if (project.cards.some(function (card) { return card.mediaPath && path.resolve(card.mediaPath).toLowerCase() === normalized; })) throw new Error('元の素材と同じ場所には書き出せません。別の保存先を選んでください。');
-    var ffmpeg = ffmpegPath();
-    if (!exportMovie) {
-      var renderer = nodeRequire(path.join(root, 'js', 'render.js'));
-      exportMovie = nodeRequire(path.join(root, 'js', 'recent-export.js'))(renderer.render);
-    }
-    var movie = await exportMovie(project, {
-      forceRender: !!forceRender,
-      fontsReady: function () { return !document.fonts || document.fonts.status==='loaded'; },
-      ffmpegPath: ffmpeg, outputPath: output, onProgress: onProgress, signal: activeController.signal,
-      createCanvas: function (width,height) { var canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; return canvas; }
-    });
-    var result={ outputPath: output, imported: false, reused: !!(movie && movie.reused) };
-    if (!importAfter) return result;
-    if (activeController.signal.aborted) return Object.assign(result,{importError:'中止したため読み込みを省略しました。'});
-    try {
-      await host('importRendered', [output]);
-      result.imported=true;
-    } catch (error) { result.importError=error.message; }
-    return result;
-  }
-  api.render = async function (project, onProgress, forceRender) {
-    checkRenderLock();
     var errors = window.CardModel.validate(project);
     if (errors.length) throw new Error(errors.join('\n'));
     // The native save dialog and encoder are asynchronous. Keep the settings
@@ -392,23 +343,24 @@
       var output = await host('pickOutput');
       if (!output || activeController.signal.aborted) return null;
       if (path.extname(output).toLowerCase() !== '.mov') output += '.mov';
-      return await writeMovie(project,output,onProgress,forceRender,true);
-    } finally { activeController = null; }
-  };
-  api.renderBatch = async function (records, options = {}) {
-    checkRenderLock();
-    if(!Array.isArray(records) || !records.length)throw new Error('書き出す演出を選んでください。');
-    var jobs=records.map(function(record) {
-      return { name:record.name, project:JSON.parse(JSON.stringify(record.project)) };
-    });
-    activeController=new AbortController();
-    try {
-      var folder=await host('pickMovieFolder');
-      if(!folder || activeController.signal.aborted)return null;
-      return await nodeRequire(path.join(root,'js','movie-queue.js')).run(jobs,folder,writeMovie,{
-        signal:activeController.signal,importAfter:options.importAfter!==false,onUpdate:options.onUpdate
+      var normalized = path.resolve(output).toLowerCase();
+      if (project.cards.some(function (card) { return card.mediaPath && path.resolve(card.mediaPath).toLowerCase() === normalized; })) throw new Error('元の素材と同じ場所には書き出せません。別の保存先を選んでください。');
+      var ffmpeg = ffmpegPath();
+      if (!exportMovie) {
+        var renderer = nodeRequire(path.join(root, 'js', 'render.js'));
+        exportMovie = nodeRequire(path.join(root, 'js', 'recent-export.js'))(renderer.render);
+      }
+      var movie = await exportMovie(project, {
+        forceRender: !!forceRender,
+        fontsReady: function () { return !document.fonts || document.fonts.status==='loaded'; },
+        ffmpegPath: ffmpeg, outputPath: output, onProgress: onProgress, signal: activeController.signal,
+        createCanvas: function (width,height) { var canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; return canvas; }
       });
-    } finally {activeController=null;}
+      try {
+        await host('importRendered', [output]);
+        return { outputPath: output, imported: true, reused: !!(movie && movie.reused) };
+      } catch (error) { return { outputPath: output, imported: false, importError: error.message }; }
+    } finally { activeController = null; }
   };
   api.cancelRender = function () { if (activeController) activeController.abort(); };
 }());

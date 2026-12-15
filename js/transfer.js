@@ -107,9 +107,6 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
   }
   async function pack(state, scope, destination, options = {}) {
     const {sources, data, total, summary} = await measure(state, scope, options);
-    if (options.legacy && data.bundle.presets.some(p=>Model.studio.has(p.project.mode))) {
-      throw new Error('新しい演出の共有には両PCでv0.40以降が必要です。旧版向けの設定を外してください。');
-    }
     if (options.references) {
       // A saved preview may itself contain a picture of the original media.
       for (const preset of data.bundle.presets) preset.thumbnail = null;
