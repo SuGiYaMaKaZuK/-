@@ -1,16 +1,16 @@
 (function (root, factory) {
   'use strict';
-  const api = factory(root.CardMotionOrder || require('./motion-order'));
+  const api = factory(root.CardMotionOrder || require('./motion-order'),root.CardSpinPickup || require('./spin-pickup'));
   if (typeof module === 'object' && module.exports) module.exports = api;
   root.CardSpin = api;
-}(typeof window === 'undefined' ? this : window, function (order) {
+}(typeof window === 'undefined' ? this : window, function (order,pickup) {
   'use strict';
 
   const TAU = 2 * Math.PI, aspect = 9 / 16;
   function defaults() {
     return {direction:'left', turns:1, angle:0, tilt:19, motion:'wave', density:20, gap:9, size:100};
   }
-  function validate(s) {
+  function validate(s,project) {
     const errors = [];
     if (!s || typeof s !== 'object' || Array.isArray(s)) return ['縦動画リングの設定がありません。'];
     if (!['left','right'].includes(s.direction)) errors.push('回転の向きを選んでください。');
@@ -22,7 +22,7 @@
         errors.push(label+'は'+min+'〜'+max+'で指定してください。');
       }
     }
-    return errors;
+    return project?errors.concat(pickup.validate(project)):errors;
   }
 
   // Only occupied slots participate. A new template shows four original sample
@@ -68,7 +68,7 @@
   }
 
   function pose(p,time,base) {
-    const progress=Math.max(0,Math.min(time/p.duration,1)), s=p.spin;
+    const progress=Math.max(0,Math.min(time/pickup.start(p),1)), s=p.spin;
     const cycle=progress*TAU, pulse=s.motion==='pulse';
     const phase=s.angle*TAU/360+(s.direction==='right'?1:-1)*cycle*s.turns;
     return {
@@ -88,12 +88,18 @@
     return [e*i-f*h,c*h-b*i,b*f-c*e, f*g-d*i,a*i-c*g,c*d-a*f, d*h-e*g,b*g-a*h,a*e-b*d];
   }
   function scene(p,time,base=layout(p)) {
-    const {w,h,k,radius,f,items}=base, {phase,tilt,scale}=pose(p,time,base);
+    const {w,h,k,radius,f,items}=base;
+    const poseAtTime=pose(p,time,base), scale=poseAtTime.scale;
+    const pick=pickup.transition(p,time,items);
+    const phase=poseAtTime.phase+(pick?pick.turn:0), tilt=poseAtTime.tilt*(pick?1-pick.level:1);
     const co=Math.cos(tilt), si=Math.sin(tilt);
     const ext=bounds(radius,h,k,tilt);
     const cx=p.width/2, cy=p.height/2-(ext.bottom+ext.top)*f/2;
     const panels=[];
     for (let i=0;i<items.count;i++) {
+      const chosen=pick && pick.index===i;
+      const opacity=pick && !chosen?1-pick.fade:1;
+      if (!opacity) continue;
       const theta=phase+(p.spin.direction==='right'?-1:1)*TAU*i/items.count;
       const ca=Math.cos(theta), sa=Math.sin(theta);
       const front=ca*co-k>0;
@@ -105,7 +111,14 @@
         -f*si*sa*du+cy*a, f*co*dv+cy*b, f*si*ca+cy*c,
         a,b,c
       ];
-      const panel={matrix, inverse:inverse(matrix), front, depth:ca*co, slot:items.indices[i%items.indices.length],
+      // Once facing forward, animate the same plane to its presentation
+      // position. Normalize homogeneous coordinates before interpolating.
+      if (chosen && pick.lift>0) {
+        const end=pickup.layout(p);
+        const dest=[end.width/2,0,end.x,0,end.height/2,end.y,0,0,1];
+        for(let j=0;j<9;j++)matrix[j]=matrix[j]/c*(1-pick.lift)+dest[j]*pick.lift;
+      }
+      const panel={matrix, opacity, inverse:inverse(matrix), front, depth:ca*co, slot:items.indices[i%items.indices.length],
         shade:front ? .86+.14*Math.max(0,ca) : .72+.08*Math.abs(ca)};
       panel.corners=[projectPoint(panel,-1,-1),projectPoint(panel,1,-1),
         projectPoint(panel,1,1),projectPoint(panel,-1,1)];
@@ -120,6 +133,7 @@
   function hitTest(p,time,point) {
     const panels=scene(p,time);
     for (let i=panels.length-1;i>=0;i--) {
+      if (panels[i].opacity<.15) continue;
       const {u,v}=localPoint(panels[i],point.x,point.y);
       if (Math.abs(u)<=1 && Math.abs(v)<=1 &&
           Math.hypot(Math.max(0,Math.abs(u)-.91),Math.max(0,(Math.abs(v)-1)/aspect+.09))<=.09) {
@@ -136,5 +150,5 @@
     return {x:(w-base.width-2*(card.mediaX || 0))/(2*w),y:(h-base.height-2*(card.mediaY || 0))/(2*h),
       width:base.width/w,height:base.height/h};
   }
-  return {defaults,validate,sequence,layout,pose,scene,projectPoint,localPoint,hitTest,crop,aspect};
+  return {defaults,validate,sequence,layout,pose,scene,projectPoint,localPoint,hitTest,crop,aspect,pickup};
 }));

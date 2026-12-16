@@ -1,10 +1,10 @@
 (function (root, factory) {
   'use strict';
   const api=factory(root.CardSpin || require('./spin'), root.CardSpinArt || require('./spin-art'),
-    root.CardSpinGL || require('./spin-webgl'));
+    root.CardSpinGL || require('./spin-webgl'), root.CardSpinCaption || require('./spin-caption'));
   if (typeof module==='object' && module.exports) module.exports=api;
   root.CardSpinRender=api;
-}(typeof window==='undefined'?this:window, function (spin,art,gpu) {
+}(typeof window==='undefined'?this:window, function (spin,art,gpu,caption) {
   'use strict';
 
   function background(p) {
@@ -17,7 +17,7 @@
   // Software path for machines without WebGL 2. Inverse-map pixel centers
   // onto the actual 3D planes. No affine strips, cracks or mirrored backs.
   function paint(out,w,h,board,tex) {
-    const {inverse:m,shade}=board;
+    const {inverse:m,shade,opacity}=board;
     const {pixels,width,height,crop}=tex;
     let x0=w,y0=h,x1=0,y1=0;
     for(const u of [-1.18,1.18]) for(const v of [-1.16,1.16]) {
@@ -38,7 +38,7 @@
         const pixel=Math.max(1e-6,Math.abs(inv)*(dx>dy0?
           Math.abs(m[0]-u*m[6])+Math.abs(m[1]-u*m[7]):
           (Math.abs(m[3]-v*m[6])+Math.abs(m[4]-v*m[7]))/spin.aspect));
-        const alpha=clamp((.09-edge)/pixel+.5);
+        let alpha=clamp((.09-edge)/pixel+.5);
         let shadow=0;
         if (alpha<1) {
           const sy0=(Math.abs(v-.055)-1)/spin.aspect+.09;
@@ -61,6 +61,7 @@
           const opacity=(pixels[i+3]*a+pixels[j+3]*bc+pixels[k+3]*c+pixels[l+3]*d)/255;
           r=r*opacity+17*(1-opacity);g=g*opacity+20*(1-opacity);b=b*opacity+30*(1-opacity);
         }
+        alpha*=opacity;shadow*=opacity;
         const under=(1-alpha-shadow)*out[offset+3]/255,combined=alpha+shadow+under;
         const tone=(1-rim)*shade*alpha/combined,glint=rim*255*alpha/combined;
         out[offset]=r*tone+glint+(12*shadow+out[offset]*under)/combined;
@@ -88,10 +89,10 @@
       const corners=board.corners;
       ctx.save();ctx.beginPath();
       corners.forEach(({x,y},i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
-      ctx.closePath();ctx.clip();ctx.fillStyle='#11141e';ctx.fillRect(0,0,width,height);
+      ctx.closePath();ctx.clip();ctx.globalAlpha=board.opacity;ctx.fillStyle='#11141e';ctx.fillRect(0,0,width,height);
       if (source) {
         const n=5, pts=[];
-        ctx.globalAlpha=board.shade;
+        ctx.globalAlpha=board.shade*board.opacity;
         for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)pts.push(spin.projectPoint(board,2*i/n-1,2*j/n-1));
         function triangle(a,b,c,i,j,step) {
           const ux=(b.x-a.x)*step,uy=(b.y-a.y)*step,vx=(c.x-a.x)*step,vy=(c.y-a.y)*step;
@@ -117,7 +118,7 @@
     ctx.restore();
   }
   function create(createCanvas, options={}) {
-    const cache=new Map(), samples=[];
+    const cache=new Map(), samples=[], captions=caption.create(createCanvas);
     let renderer, failed=false, restricted=false;
     function texture(input,slot,base,card,ratio,useGPU,demo) {
       if (demo) {
@@ -134,7 +135,8 @@
       if (useGPU) return {source:input,width,height,crop};
       let entry=cache.get(slot);
       // Avoid reading a full 4K phone video into JS for a small preview.
-      const scale=Math.min(1,1.2*ratio*base.width/(width*crop.width),2048/Math.max(width,height));
+      const projected=base.pickSlot===slot?Math.max(base.pickWidth,base.width):base.width;
+      const scale=Math.min(1,1.2*ratio*projected/(width*crop.width),2048/Math.max(width,height));
       const w=Math.max(1,Math.ceil(width*scale)),h=Math.max(1,Math.ceil(height*scale));
       if (!entry || entry.width!==w || entry.height!==h) {
         const ctx=createCanvas(w,h).getContext('2d',{willReadFrequently:true});
@@ -151,24 +153,34 @@
       const base=spin.layout(p), ratio=width/p.width;
       const target={...p,width,height};
       const panels=spin.scene(target,time,{...base,f:base.f*ratio});
-      const color=background(p);
+      const color=background(p), pick=spin.pickup.transition(p,time,base.items);
+      if (pick) {
+        base.pickSlot=pick.slot;
+        base.pickWidth=spin.pickup.layout(p).width;
+      }
+      function finish(pixels) {
+        if (pick && pick.copy>0) captions.overlay(destination,pixels,target,pick.copy);
+        return pixels;
+      }
       function textures(useGPU) {
         const result=[];
-        for(const i of base.items.indices) {
+        for(const i of (pick && pick.fade===1?[pick.slot]:base.items.indices)) {
           result[i]=texture(inputs[i],i,base,p.cards[i],ratio,useGPU,base.items.demo || options.illustrate);
         }
         for(const key of cache.keys())if (!result[key]) cache.delete(key);
         return result;
       }
       if (!failed && !options.software) {
+        let result;
         try {
           if (!renderer) renderer=gpu.create(createCanvas);
-          return renderer.render(width,height,color,panels,textures(true),destination);
+          result=renderer.render(width,height,color,panels,textures(true),destination);
         } catch (e) {
           if (renderer) renderer.dispose();
           renderer=null; failed=true;
           if (options.onFallback) options.onFallback(e);
         }
+        if (!failed) return finish(result);
       }
       let buffers;
       if (!restricted) {
@@ -178,18 +190,22 @@
           restricted=true;
         }
       }
-      if (restricted) return displayOnly(destination,width,height,color,panels,textures(true));
+      if (restricted) {
+        displayOnly(destination,width,height,color,panels,textures(true));
+        return finish();
+      }
       const pixels=software(width,height,color,panels,buffers);
-      if (!destination) return pixels;
+      if (!destination) return finish(pixels);
       const data=destination.createImageData(width,height);
       data.data.set(pixels);destination.putImageData(data,0,0);
+      finish();
     }
     return {
       draw:(ctx,p,time,inputs=[])=>render(p,time,inputs,ctx.canvas.width,ctx.canvas.height,ctx),
       frame:(p,time,inputs=[])=>render(p,time,inputs,p.width,p.height),
       dispose() {
         if (renderer) renderer.dispose();
-        renderer=null;cache.clear();samples.length=0;
+        renderer=null;cache.clear();samples.length=0;captions.clear();
       }
     };
   }

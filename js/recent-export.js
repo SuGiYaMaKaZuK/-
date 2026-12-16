@@ -15,6 +15,12 @@ async function stamp(file) {
 }
 
 function fontStamp(project, options) {
+  if (project.mode==='spin' && require('./spin-pickup').hasText(project)) {
+    if (options.fontsReady && !options.fontsReady()) return null;
+    const layer=require('./spin-caption').create(options.createCanvas);
+    try { return createHash('sha256').update(layer.pixels(project)).digest('hex'); }
+    finally { layer.clear(); }
+  }
   if (!['mystery','relic','pips','showcase','gallery'].includes(project.mode)) return '';
   if (options.fontsReady && !options.fontsReady()) return null;
   // Font family names alone do not identify the glyphs currently installed.

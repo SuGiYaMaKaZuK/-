@@ -5,13 +5,13 @@ const {readFrames}=require('./alpha-source');
 
 // Decode only the visible part plus filter taps. Keep extra sampling headroom
 // for the near corners. Do not enlarge a source just to pipe it back to JS.
-function viewport(base,card,source) {
+function viewport(base,card,source,displayWidth=base.width) {
   const {width:w,height:h}=source, rect=spin.crop(base,card,w,h);
   const x=Math.max(0,2*Math.floor(rect.x*w/2)-4), y=Math.max(0,2*Math.floor(rect.y*h/2)-4);
   const width=Math.min(w,2*Math.ceil((rect.x+rect.width)*w/2)+4)-x;
   const height=Math.min(h,2*Math.ceil((rect.y+rect.height)*h/2)+4)-y;
   if (width<=0 || height<=0) return null;
-  const scale=Math.min(1,1.25*base.width/(w*rect.width));
+  const scale=Math.min(1,1.25*Math.max(base.width,displayWidth)/(w*rect.width));
   return {
     viewport:width===w && height===h ? null : {x,y,width,height},
     size:{width:Math.ceil(width*scale),height:Math.ceil(height*scale)},
@@ -21,13 +21,17 @@ function viewport(base,card,source) {
 
 async function* frames(project,sources,options,signal) {
   const base=spin.layout(project), readers=new Map(), inputs=[];
+  const pick=spin.pickup.transition(project,project.duration,base.items);
+  const settled=pick?spin.pickup.start(project)+pick.seconds:Infinity;
+  const restartFrame=spin.pickup.restartFrame(project,pick);
   const renderer=graphics.create(options.createCanvas,{software:options.softwareSpin,onFallback:options.onSpinFallback});
   const stop=()=>{ for (const reader of readers.values()) reader.controller.abort(); };
   signal.addEventListener('abort',stop,{once:true});
   try {
     for (const [i,source] of sources.entries()) {
       if (!source) continue;
-      const card=project.cards[i], box=viewport(base,card,source);
+      const chosen=pick && i===pick.slot;
+      const card=project.cards[i], box=viewport(base,card,source,chosen?spin.pickup.layout(project).width:base.width);
       if (!box) continue;
       const offset=card.mediaType==='video'?card.mediaOffset:0;
       const single=card.mediaType==='image' && source.singleImage;
@@ -35,18 +39,31 @@ async function* frames(project,sources,options,signal) {
       let reader=readers.get(key);
       if (!reader) {
         const controller=new AbortController();
-        const stream=readFrames({size:box.size,viewport:box.viewport,path:card.mediaPath,offset,
+        const request={size:box.size,viewport:box.viewport,path:card.mediaPath,offset,
           ffmpegPath:options.ffmpegPath || 'ffmpeg',fps:project.fps,duration:project.duration,
-          decoder:source.decoder,rgba:true,single,signal:controller.signal,limitThreads:true,holdLast:true});
-        reader={controller,stream,targets:[],single,done:false};
+          decoder:source.decoder,rgba:true,single,signal:controller.signal,limitThreads:true,holdLast:true};
+        reader={controller,request,stream:readFrames(request),targets:[],single,done:false};
         readers.set(key,reader);
       }
+      if (chosen) reader.chosen=true;
       inputs[i]={...box.size,crop:box.crop};
       reader.targets.push(inputs[i]);
     }
     const count=Math.ceil(project.duration*project.fps-1e-8);
+    let complete=false,restart=false,held;
     async function advance(reader) {
+      if (restart && reader.chosen) {
+        // A short source may have reached EOF during the orbit.
+        await reader.stream.return();
+        reader.stream=readFrames(reader.request);
+        reader.done=false;
+      }
       if (reader.done) return;
+      if (complete && !reader.chosen) {
+        reader.done=true;
+        await reader.stream.return();
+        return;
+      }
       const result=await reader.stream.next();
       if (!result.done) for (const target of reader.targets) target.pixels=result.value;
       reader.done=result.done || reader.single;
@@ -54,9 +71,15 @@ async function* frames(project,sources,options,signal) {
     }
     for (let i=0;i<count;i++) {
       if (signal.aborted) throw Object.assign(new Error('書き出しを中止しました。'),{code:'CANCELLED'});
+      if (held) {yield held;continue;}
+      const time=i/project.fps;
+      complete=time>=settled-1e-9;
+      restart=i===restartFrame;
       await Promise.all(Array.from(readers.values(),advance));
-      const pixels=renderer.frame(project,i/project.fps,inputs);
-      yield Buffer.from(pixels.buffer,pixels.byteOffset,pixels.byteLength);
+      const pixels=renderer.frame(project,time,inputs);
+      const frame=Buffer.from(pixels.buffer,pixels.byteOffset,pixels.byteLength);
+      if (complete && Array.from(readers.values()).every(r=>r.done)) held=frame;
+      yield frame;
     }
   } finally {
     signal.removeEventListener('abort',stop);

@@ -27,6 +27,7 @@
     'uniform sampler2D image;',
     'uniform vec4 crop;',
     'uniform float shade;',
+    'uniform float opacity;',
     'out vec4 pixel;',
     'void main(){',
     '  vec2 d=(abs(local)-1.0)*vec2(1.,16./9.)+.09;',
@@ -41,7 +42,7 @@
     '  vec2 sd=(abs(local-vec2(0.,.055))-1.)*vec2(1.,16./9.)+.09;',
     '  float soft=length(max(sd,0.))+min(max(sd.x,sd.y),0.)-.09;',
     '  float shadow=(1.-a)*.33*(1.-smoothstep(-.09,.17,soft));',
-    '  pixel=vec4(mix(col,vec3(1.),rim)*a+vec3(.047,.023,.043)*shadow,a+shadow);',
+    '  pixel=opacity*vec4(mix(col,vec3(1.),rim)*a+vec3(.047,.023,.043)*shadow,a+shadow);',
     '}'
   ].join('\n');
   function create(createCanvas) {
@@ -60,7 +61,7 @@
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     const uniforms={};
-    for(const name of ['matrix','size','flip','crop','shade']) uniforms[name]=gl.getUniformLocation(program,name);
+    for(const name of ['matrix','size','flip','crop','shade','opacity']) uniforms[name]=gl.getUniformLocation(program,name);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     function upload(slot,input) {
@@ -92,11 +93,11 @@
       gl.uniform2f(uniforms.size,w,h);gl.uniform1f(uniforms.flip,ctx?-1:1);
       for(const [i,entry] of textures)if (!images[i]) {gl.deleteTexture(entry.handle);textures.delete(i);}
       images.forEach((image,i)=>upload(i,image));
-      for(const {matrix:m,shade,slot} of panels) {
+      for(const {matrix:m,shade,slot,opacity=1} of panels) {
         const {crop}=images[slot];
         gl.bindTexture(gl.TEXTURE_2D,textures.get(slot).handle);
         gl.uniform4f(uniforms.crop,crop.x,crop.y,crop.width,crop.height);
-        gl.uniform1f(uniforms.shade,shade);
+        gl.uniform1f(uniforms.shade,shade);gl.uniform1f(uniforms.opacity,opacity);
         gl.uniformMatrix3fv(uniforms.matrix,false,[m[0],m[3],m[6],m[1],m[4],m[7],m[2],m[5],m[8]]);
         gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       }

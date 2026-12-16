@@ -626,3 +626,25 @@ body[data-mode=spin] #preview.dragging { cursor:grabbing }
 #pane-preview #spin-add:hover { background:#565c83 }
 body[data-mode=spin] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff; outline-offset:-4px }
 @media (max-width:400px) { body[data-mode=spin] #canvas-size { display:none } }
+
+/* The optional ending stays one row until it is enabled. */
+#pane-settings #spin-pickup { min-width:0; padding:8px 10px }
+#spin-pickup .pickup-toggle { display:flex; align-items:center; gap:7px; color:#eceef4; font-size:12px; font-weight:600; cursor:pointer; min-height:24px }
+#spin-pickup #pickup-restart-field { font-size:11px; color:#c9cedb; font-weight:400; min-height:20px }
+#spin-pickup #pickup-restart-field[hidden] { display:none }
+#spin-pickup .pickup-toggle input[type=checkbox] { margin:0; width:15px; height:15px; min-height:0; accent-color:#6572ff; cursor:pointer }
+#pickup-fields:not([hidden]) { display:grid; gap:7px; margin-top:7px; grid-template-columns:minmax(0,1fr) }
+#pickup-fields .pickup-source { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:end }
+#pickup-fields .field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+#pickup-fields label, #pickup-fields input, #pickup-fields select { min-width:0; max-width:100% }
+#pickup-fields select { width:100%; font-size:12px; padding-inline:4px }
+#pickup-fields textarea { width:100%; min-width:0; box-sizing:border-box; padding:6px 8px; resize:vertical; font-family:inherit; font-size:12px; line-height:1.5; border:1px solid #464850; border-radius:5px; color:#f1f2f6; background:#1e1f22 }
+#pickup-fields textarea:focus { border-color:#8e98ff; outline:1px solid #8e98ff }
+#pickup-fields #pickup-fonts { margin:0 }
+#pickup-fields .font-field { margin:4px 0 }
+#pickup-fields button { min-width:0; min-height:30px; padding:4px 7px; font-size:11px }
+#pickup-fields .pickup-actions { margin-top:2px }
+#pickup-fields #pickup-play { color:#fff; background:#5865f2; border:1px solid #6571f6 }
+#pickup-fields #pickup-play:hover:not(:disabled) { background:#4752c4 }
+#pickup-fields #pickup-limit { color:#ffacaf; margin:0 }
+body[data-mode=spin] #preview.in-pickup { cursor:pointer }

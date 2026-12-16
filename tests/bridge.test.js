@@ -9,6 +9,7 @@ const bridgeSource = fs.readFileSync(path.join(__dirname, '../js/bridge.js'), 'u
 const orderSource = fs.readFileSync(path.join(__dirname, '../js/motion-order.js'), 'utf8');
 const fontsSource = fs.readFileSync(path.join(__dirname, '../js/fonts.js'), 'utf8');
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
+const pickupSource = fs.readFileSync(path.join(__dirname, '../js/spin-pickup.js'), 'utf8');
 const spinSource = fs.readFileSync(path.join(__dirname, '../js/spin.js'), 'utf8');
 const modelSource = fs.readFileSync(path.join(__dirname, '../js/model.js'), 'utf8');
 
@@ -76,6 +77,7 @@ function setup(options = {}) {
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
+  vm.runInContext(pickupSource, context);
   vm.runInContext(spinSource, context);
   vm.runInContext(modelSource, context);
   assert.equal(context.window.CardModel, context.module.exports);
@@ -111,6 +113,7 @@ test('browser-only preview can load bundled samples without any CEP or Node glob
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
+  vm.runInContext(pickupSource, context);
   vm.runInContext(spinSource, context);
   vm.runInContext(modelSource, context);
   vm.runInContext(bridgeSource, context);

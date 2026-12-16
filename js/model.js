@@ -193,6 +193,8 @@
     }
     project.cards.length = count;
     if (project.mode==='spin') {
+      const intro=project.spin.pickup;
+      if (intro && intro.slot>=count) spin.pickup.toggle(project,false,0);
       if (Array.isArray(project.spin.motionOrder)) project.spin.motionOrder=order.indices(project.spin,count);
       return project;
     }
@@ -492,7 +494,7 @@
         if (splitEnd(p) > p.duration + 1e-8) errors.push(count+'つの映像が登場し終わるよう、演出の長さを延ばしてください。');
       }
     }
-    if (p.mode==='spin') errors.push(...spin.validate(p.spin));
+    if (p.mode==='spin') errors.push(...spin.validate(p.spin,p));
     if (p.mode==='gallery') {
       if (!p.gallery || typeof p.gallery.footer!=='string' || p.gallery.footer.length>100 || /[\r\n]/.test(p.gallery.footer) || !fonts.valid(p.gallery.footerFont)) errors.push('画面左下の説明文は1行・100文字以内で入力してください。');
       if (!Array.isArray(p.cards) || p.cards.length<3 || !Array.from(p.cards.slice(0,3)).every(function(c){
