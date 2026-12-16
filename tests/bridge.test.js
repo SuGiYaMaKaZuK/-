@@ -9,6 +9,7 @@ const bridgeSource = fs.readFileSync(path.join(__dirname, '../js/bridge.js'), 'u
 const orderSource = fs.readFileSync(path.join(__dirname, '../js/motion-order.js'), 'utf8');
 const fontsSource = fs.readFileSync(path.join(__dirname, '../js/fonts.js'), 'utf8');
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
+const spinSource = fs.readFileSync(path.join(__dirname, '../js/spin.js'), 'utf8');
 const modelSource = fs.readFileSync(path.join(__dirname, '../js/model.js'), 'utf8');
 
 function setup(options = {}) {
@@ -75,6 +76,7 @@ function setup(options = {}) {
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
+  vm.runInContext(spinSource, context);
   vm.runInContext(modelSource, context);
   assert.equal(context.window.CardModel, context.module.exports);
   vm.runInContext(bridgeSource, context);
@@ -93,6 +95,10 @@ test('sample projects use bundled native media paths and start from fresh editab
   const four = await env.api.sampleProject('quad');
   assert.equal(four.mode, 'quad');
   assert.equal(four.cards[3].mediaPath, path.join(env.root, 'examples', 'media', 'portal.png'));
+  const ring = await env.api.sampleProject('spin');
+  assert.equal(ring.cards.length, 4);
+  assert.equal(env.model.validate(ring).length, 0);
+  assert.equal(ring.cards[3].mediaPath, four.cards[3].mediaPath);
   const halves = await env.api.sampleProject('half');
   assert.equal(halves.mode, 'half');
   assert.deepEqual(Array.from(halves.cards, card => card.mediaPath), Array.from(project.cards.slice(0, 2), card => card.mediaPath));
@@ -105,6 +111,7 @@ test('browser-only preview can load bundled samples without any CEP or Node glob
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
   vm.runInContext(pipsSource, context);
+  vm.runInContext(spinSource, context);
   vm.runInContext(modelSource, context);
   vm.runInContext(bridgeSource, context);
   assert.equal(window.CardBridge.hasHost, false);

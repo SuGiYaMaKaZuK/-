@@ -8,12 +8,13 @@
 
   // A review never edits the source project. It can start in the editor or on a library tile.
   function capacity(project) {
-    if (project.mode === 'cards') return 12;
+    if (project.mode === 'cards' || project.mode === 'spin') return 12;
     if (project.mode === 'quad') return 5;
     return Model.activeCards(project).length;
   }
   function labels(project) {
     const count = Model.activeCards(project).length;
+    if (project.mode === 'spin') return Array.from({length:count}, (_, i) => '素材 ' + (i + 1));
     if (project.mode === 'half') return project.half.layout === 'rows' ? ['上', '下'] : ['左', '右'];
     if (project.mode === 'gallery' || project.mode === 'trapezoid') return ['左', '中央', '右'];
     if (project.mode === 'quad') {
@@ -33,7 +34,7 @@
   }
   function copy(project) { return JSON.parse(JSON.stringify(project)); }
   function canAppend(project, count) {
-    return project.mode === 'cards' && project.cards.length + count <= capacity(project);
+    return (project.mode === 'cards' || project.mode === 'spin') && project.cards.length + count <= capacity(project);
   }
   function plan(project, count, start, loaded, append) {
     checkCount(project, count);
@@ -43,6 +44,7 @@
     const total = append ? previous + count : count;
     if (total > previous) {
       if (draft.mode === 'quad') Model.setQuadCount(draft, 5);
+      else if (draft.mode === 'spin') Model.resizeCards(draft,total);
       else {
         Model.resizeCards(draft, total);
         const end = Math.max(...draft.cards.map(c => Math.max(c.dropAt + draft.dropDuration, c.flipAt + draft.flipDuration)));

@@ -1,0 +1,117 @@
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path'),os=require('node:os'),fs=require('node:fs/promises');
+const {execFileSync}=require('node:child_process');
+const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
+(async()=>{
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'spin-ui-'));
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']});
+  try {
+    const base='http://localhost:8297',errors=[];
+    const files=['縦動画.mp4','写真.png','風景.png','空.png','海.png'].map((name,i)=>({
+      name,type:i?'image':'video',path:path.join(dir,name),url:base+'/assets/'+i+(i?'.png':'.mp4')
+    }));
+    execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc2=s=180x320:d=1.7:r=30','-pix_fmt','yuv420p','-movflags','+faststart',files[0].path]);
+    for(const [i,name] of ['boss','portal','treasure','quest'].entries())await fs.copyFile(path.join(root,'examples/media/'+name+'.png'),files[i+1].path);
+    const page=await browser.newPage({viewport:{width:320,height:360}}),ui=s=>page.locator(s);
+    page.setDefaultTimeout(12000);
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.route(base+'/**',route=>route.fulfill({path:path.join(root,new URL(route.request().url()).pathname)}));
+    await page.route(base+'/assets/**',route=>route.fulfill({path:files.find(f=>f.url===route.request().url()).path}));
+    async function load(){
+      await page.goto(base+'/index.html');
+      await page.evaluate(files=>{
+        Object.defineProperty(File.prototype,'path',{get(){return files.find(f=>f.name===this.name)?.path;}});
+        Object.assign(CardBridge,{hasHost:true,mediaURL:p=>files.find(f=>f.path===p)?.url || p,
+          droppedMedia:p=>files.find(f=>f.path===p),pickMedia:async ()=>files[1]});
+        window.spinErrors=[];
+        const create=CardSpinRender.create;
+        CardSpinRender.create=(make,options)=>create(make,{...options,onFallback:e=>spinErrors.push(e.message)});
+      },files);
+    }
+    const cdp=await page.context().newCDPSession(page);
+    async function drop(el,chosen) {
+      await el.scrollIntoViewIfNeeded();
+      const {x,y,width,height}=await el.boundingBox();
+      for(const type of ['dragEnter','dragOver','drop']) {
+        await cdp.send('Input.dispatchDragEvent',{type,x:x+width/2,y:y+height/2,data:{items:[],files:chosen.map(f=>f.path),dragOperationsMask:1}});
+      }
+    }
+    const project=()=>page.evaluate(()=>CardPanel.getProject());
+    const loaded=()=>page.waitForFunction(()=>!CardPanel.isMediaPending());
+    const edit=async (id,value)=>{await ui('#spin-'+id).fill(String(value));await ui('#spin-'+id).blur();};
+    await load();
+    await ui('#empty-open-templates').click();
+    assert.equal(await ui('#channel-template-count').textContent(),'11');
+    await ui('#template-spin').click();await ui('#spin-add').waitFor();
+    assert.equal(await ui('#editor-title').innerText(),'縦動画リング');
+    await drop(ui('#preview'),[files[0]]);await loaded();
+    assert.equal((await project()).cards[0].mediaPath,files[0].path);
+    assert.match(await ui('#spin-summary').textContent(),/1点 × 20セット/);
+    await ui('#spin-add').click();await loaded();
+    assert.equal((await project()).cards[1].mediaPath,files[1].path);
+    await ui('#play').click();await page.waitForFunction(()=>CardPanel.getTime()>.12);await ui('#play').click();
+    const rect=await ui('#preview').boundingBox();
+    await page.mouse.move(rect.x+.5*rect.width,rect.y+.7*rect.height);await page.mouse.down();
+    await page.mouse.move(rect.x+.7*rect.width,rect.y+.7*rect.height,{steps:3});await page.mouse.up();
+    assert.ok(Math.abs((await project()).spin.angle-30)<2);
+    await ui('#undo-edit').click();await loaded();assert.equal((await project()).spin.angle,0);
+    await ui('#redo-edit').click();await loaded();assert.ok((await project()).spin.angle>0);
+    await ui('#tab-media').click();await drop(ui('[data-thumb]').nth(2),[files[2]]);await loaded();
+    await ui('#detach-card-media').click();assert.equal((await project()).cards[2].mediaType,'');
+    await ui('#tab-settings').click();await ui('#spin-details summary').click();
+    for (const s of ['#pane-settings','#spin-settings','#spin-details'])assert.ok(await ui(s).evaluate(n=>n.scrollWidth<=n.clientWidth+1),s+' overflow');
+    await ui('#spin-motion').selectOption('pulse');await ui('#spin-direction').selectOption('right');
+    await edit('tilt',-22);await edit('turns',.75);await edit('size',105);await edit('gap',19);await edit('angle',-30);
+    await ui('#spin-density').selectOption('16');
+    await ui('[data-order=reverse]').click();
+    const wanted={motion:'pulse',direction:'right',tilt:-22,turns:.75,size:105,gap:19,angle:-30,density:16,motionOrder:[1,0,2,3]};
+    assert.deepEqual((await project()).spin,wanted);
+    await ui('#background-mode').selectOption('transparent');
+    await ui('#tab-preview').click();
+    assert.equal(await page.evaluate(()=>document.getElementById('preview').getContext('2d').getImageData(0,0,1,1).data[3]),0);
+    const gpuErrors=await page.evaluate(()=>window.spinErrors);
+    // WebGL can be disabled by the host. Exercise readback and orientation on
+    // real GPU contexts, and the software path on every machine.
+    const checks=await page.evaluate(()=>{
+      const p=CardModel.createProject('spin');
+      Object.assign(p,{width:400,height:224,backgroundMode:'transparent'});
+      p.cards[1].mediaType='video';p.spin.tilt=0;
+      const input=[null,{width:2,height:2,crop:{x:0,y:0,width:1,height:1},
+        pixels:new Uint8Array([255,0,0,255,0,255,0,255,0,0,255,255,255,255,0,255])}];
+      const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
+      const gpu=!!factory(2,2).getContext('webgl2');
+      const pixels=[];
+      for(const software of [true,false]){
+        const renderer=CardSpinRender.create(factory,{software});
+        const out=renderer.frame(p,0,input),ctx=factory(p.width,p.height).getContext('2d');
+        renderer.draw(ctx,p,0,input);
+        const visible=ctx.getImageData(0,0,p.width,p.height).data,near=CardSpin.scene(p,0).at(-1);
+        for(const [u,v] of [[-.7,-.7],[.7,-.7],[-.7,.7]]){
+          const q=CardSpin.projectPoint(near,u,v),idx=4*(Math.floor(q.x)+p.width*Math.floor(q.y));
+          for(const raw of [out,visible])pixels.push(Array.from(raw.slice(idx,idx+4)));
+        }
+        renderer.dispose();
+      }
+      return {gpu,pixels,fallbacks:window.spinErrors};
+    });
+    for(const [i,pix] of checks.pixels.entries()) {
+      assert.ok(pix[Math.floor(i/2)%3]>240 && pix[3]===255,'orientation at pixel '+i+': '+pix);
+    }
+    if(checks.gpu){assert.deepEqual(gpuErrors,[]);assert.deepEqual(checks.fallbacks,[]);}
+    await page.keyboard.press('Control+s');await ui('#preset-name').fill('縦動画を回転');await ui('#save-preset').click();
+    await ui('#open-share').click();assert.ok(await ui('#share-format option[value=legacy]').isDisabled());
+    assert.match(await ui('#share-format-hint').innerText(),/0\.41/);await ui('#share-close').click();
+    await load();await ui('[data-open-preset]').first().click();await loaded();
+    assert.deepEqual((await project()).spin,wanted);
+    await page.setViewportSize({width:1150,height:735});
+    await ui('#spin-details summary').click();await ui('#spin-reset').click();assert.equal((await project()).spin.angle,0);
+    assert.deepEqual((await project()).spin.motionOrder,wanted.motionOrder);
+    await drop(ui('#preview'),files);await ui('#batch-review').waitFor();await ui('#batch-apply').click();await loaded();
+    assert.equal((await project()).cards.length,5);
+    assert.match(await ui('#spin-summary').textContent(),/5点 × 4セット/);
+    assert.deepEqual(errors,[]);
+    console.log('Spin UI, direct video drop, multi-placement, GPU availability '+checks.gpu+', orientation, compact controls, undo, presets and share format passed.');
+  }finally{await browser.close();await fs.rm(dir,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;});

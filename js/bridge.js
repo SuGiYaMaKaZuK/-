@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.39.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.41.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -45,7 +45,7 @@
       { file: 'treasure.png', name: '宝箱' },
       { file: 'quest.png', name: '次の冒険' }
     ];
-    if (mode === 'quad' || mode === 'mystery') {
+    if (mode === 'quad' || mode === 'mystery' || mode === 'spin') {
       examples.push({ file:'portal.png', name:'ポータル' });
     }
     if (mode === 'mystery' || (mode==='quad' && count===5)) examples.push(examples[1]);

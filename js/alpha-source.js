@@ -29,16 +29,25 @@ async function* readFrames(options) {
   const args = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-filter_threads', '1'];
   if (options.offset) args.push('-ss', String(options.offset));
   if (options.displayFrame && options.offset) args.push('-noaccurate_seek');
+  if (options.limitThreads) args.push('-threads','2');
   if (options.decoder) args.push('-c:v', options.decoder);
   args.push('-i', options.path, '-map', '0:v:0', '-an', '-sn', '-dn');
   const filters = [];
   // Browser seeks display the last presented frame at or before the playhead.
   // Keep pre-seek timestamps until fps has selected that frame, including at EOF.
   if (options.displayFrame && options.offset) filters.push('fps=1000:start_time=0:round=up');
-  filters.push('setpts=PTS-STARTPTS', 'format=rgba');
+  filters.push('setpts=PTS-STARTPTS');
+  if (options.viewport) {
+    const {width,height,x,y} = options.viewport;
+    filters.push('crop='+width+':'+height+':'+x+':'+y+':exact=1');
+  }
+  filters.push('format=rgba');
   if (!options.rgba) filters.push('alphaextract');
   filters.push('scale=' + size.width + ':' + size.height + ':flags=' + (options.rgba ? 'lanczos' : 'area'));
-  if (!single) filters.push('fps=' + fps, 'tpad=stop_mode=clone:stop_duration=' + duration, 'trim=duration=' + duration);
+  // The ring compositor retains the last texture itself. Avoid piping
+  // thousands of identical RGBA frames for a short clip.
+  if (!single && options.holdLast) filters.push('fps='+fps+':eof_action=pass:round=up','trim=duration='+duration);
+  else if (!single) filters.push('fps=' + fps, 'tpad=stop_mode=clone:stop_duration=' + duration, 'trim=duration=' + duration);
   args.push('-vf', filters.join(','));
   if (single) args.push('-frames:v', '1');
   args.push('-threads', '1', '-c:v', 'rawvideo', '-pix_fmt', options.rgba ? 'rgba' : 'gray', '-f', 'rawvideo', 'pipe:1');

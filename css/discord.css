@@ -610,3 +610,19 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
   #share-summary, #share-format-hint { font-size:10px }
   #share-dialog #share-format { font-size:11px; height:30px; padding-inline:3px }
 }
+
+/* Portrait video ring */
+#pane-settings #spin-settings { min-width:0; padding:8px 10px }
+#spin-settings .field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+#spin-settings label, #spin-settings select, #spin-settings input { min-width:0; max-width:100% }
+#spin-settings select { font-size:12px; padding-inline:4px }
+#spin-settings #spin-details { margin:6px 0 0 }
+#spin-details .field-grid { margin:6px 0 }
+#spin-details #spin-reset { min-height:28px; padding:4px 8px }
+#spin-settings #spin-summary { color:#c5c9da; margin:5px 0 0; font-size:11px }
+body[data-mode=spin] #preview { cursor:grab; touch-action:none }
+body[data-mode=spin] #preview.dragging { cursor:grabbing }
+#pane-preview #spin-add { color:#e0e5ff; background:#454966; border-color:#666f9c; padding-inline:7px }
+#pane-preview #spin-add:hover { background:#565c83 }
+body[data-mode=spin] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff; outline-offset:-4px }
+@media (max-width:400px) { body[data-mode=spin] #canvas-size { display:none } }

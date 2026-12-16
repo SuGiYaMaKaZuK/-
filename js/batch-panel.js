@@ -223,7 +223,7 @@
     updateLayout(plan);
     rule.value = 'slots';
     rule.options[0].textContent = plan.start ? plan.labels[plan.start] + 'から' : '枠順';
-    rule.options[2].textContent = ['mystery','cards'].includes(plan.project.mode) ? 'めくる順' : '登場順';
+    rule.options[2].textContent = plan.project.mode === 'spin' ? '手前に来る順' : ['mystery','cards'].includes(plan.project.mode) ? 'めくる順' : '登場順';
     const append = Batch.canAppend(s.project, files.length);
     rule.querySelector('[value=append]').hidden = !append;
     rule.disabled = plan.labels.length < 2 && !append;
