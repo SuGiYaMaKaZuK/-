@@ -24,6 +24,42 @@ test('ring defaults, independent settings and pre-existing presets survive migra
     assert.equal(old.spin,undefined);
   }
 });
+test('new rings rotate at a constant rate around the middle of the frame with no vertical movement',()=>{
+  const p=make();
+  assert.equal(p.spin.motion,'fixed');assert.equal(p.spin.tilt,0);
+  p.cards.forEach(fill);
+  for (const direction of ['left','right']) for (const [width,height] of [[1920,1080],[1080,1920]]) {
+    Object.assign(p,{width,height});
+    Object.assign(p.spin,{direction,turns:2,angle:27});
+    const base=spin.layout(p), delta=(direction==='right'?1:-1)*Math.PI*4/(p.fps*p.duration);
+    for(let frame=0;frame<=p.fps*p.duration;frame++) {
+      const t=frame/p.fps,pose=spin.pose(p,t,base);
+      close(pose.tilt,0);close(pose.scale,1);
+      close(pose.phase,27*Math.PI/180+frame*delta);
+      for(const panel of spin.scene(p,t,base)) {
+        // Perspective changes the apparent height, never the height of the axis.
+        close(spin.projectPoint(panel,0,0).y,height/2);
+        const [a,b,c,d]=panel.corners;
+        close(a.y+d.y,height);close(b.y+c.y,height);
+      }
+    }
+  }
+});
+test('level rings stay centered through the pickup and old animated camera presets remain editable',()=>{
+  const p=make();spin.pickup.toggle(p,true,3);
+  p.spin.pickup.description='気球の旅';
+  for(let frame=0;frame<=p.duration*p.fps;frame++) {
+    for(const panel of spin.scene(p,frame/p.fps))close(spin.projectPoint(panel,0,0).y,p.height/2);
+  }
+  assert.equal(spin.scene(p,p.duration)[0].slot,3);
+  Object.assign(p.spin,{motion:'wave',tilt:19});
+  const original=JSON.stringify(p);
+  const upgraded=model.upgrade(JSON.parse(original));
+  assert.equal(JSON.stringify(upgraded),original);
+  const base=spin.layout(upgraded);
+  close(spin.pose(upgraded,0,base).tilt,19*Math.PI/180);
+  close(spin.pose(upgraded,spin.pickup.start(upgraded)/2,base).tilt,-19*Math.PI/180);
+});
 test('one source fills a complete ring and empty slots never contribute demo images',()=>{
   const p=make();fill(p.cards[2],2);
   assert.deepEqual(spin.sequence(p),{indices:[2],count:20,demo:false});
@@ -38,7 +74,8 @@ test('one source fills a complete ring and empty slots never contribute demo ima
   }
 });
 test('arc direction, angle and camera tilt are smooth and integer turns loop cleanly',()=>{
-  const p=make(),base=spin.layout(p);
+  const p=make();p.spin.tilt=19;
+  const base=spin.layout(p);
   for(const motion of ['fixed','wave','pulse']) {
     p.spin.motion=motion;p.spin.angle=3;p.spin.turns=2;
     for(const direction of ['left','right']) {

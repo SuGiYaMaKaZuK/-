@@ -8,7 +8,7 @@
 
   const TAU = 2 * Math.PI, aspect = 9 / 16;
   function defaults() {
-    return {direction:'left', turns:1, angle:0, tilt:19, motion:'wave', density:20, gap:9, size:100};
+    return {direction:'left', turns:1, angle:0, tilt:0, motion:'fixed', density:20, gap:9, size:100};
   }
   function validate(s,project) {
     const errors = [];

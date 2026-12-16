@@ -619,7 +619,11 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
 #spin-settings #spin-details { margin:6px 0 0 }
 #spin-details .field-grid { margin:6px 0 }
 #spin-details #spin-reset { min-height:28px; padding:4px 8px }
-#spin-settings #spin-summary { color:#c5c9da; margin:5px 0 0; font-size:11px }
+#spin-settings .spin-summary-row { display:flex; flex-wrap:wrap; gap:4px; align-items:center; justify-content:space-between; margin-top:5px }
+#spin-settings #spin-summary { color:#c5c9da; margin:0; font-size:11px }
+#spin-settings #spin-level { padding:3px 7px; min-height:26px; font-size:11px; color:#e6e9ff; border-color:#656fb2; background:#42486c; white-space:nowrap }
+#spin-settings #spin-level:hover:not(:disabled) { background:#565e91 }
+#spin-settings #spin-level:disabled { opacity:1; color:#a7dace; background:transparent; border-color:transparent; cursor:default }
 body[data-mode=spin] #preview { cursor:grab; touch-action:none }
 body[data-mode=spin] #preview.dragging { cursor:grabbing }
 #pane-preview #spin-add { color:#e0e5ff; background:#454966; border-color:#666f9c; padding-inline:7px }

@@ -22,7 +22,7 @@ function info(f) {
   assert.ok(info(rotated)[0].side_data_list.some(data=>data.rotation===90),'fixture needs a 90° display matrix');
   const p=model.createProject('spin');
   Object.assign(p,{width:480,height:270,duration:2,fps:10,backgroundMode:'transparent'});
-  Object.assign(p.spin,{density:20,motion:'wave',turns:1});
+  Object.assign(p.spin,{density:20,motion:'wave',tilt:19,turns:1});
   for(const [i,file] of [clip,image,clip,rotated].entries()) {
     Object.assign(p.cards[i],{mediaPath:file,mediaType:i===1?'image':'video',mediaOffset:i===2?.4:0});
   }

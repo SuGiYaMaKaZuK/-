@@ -21,7 +21,7 @@
 <symbol id="i-film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></symbol></defs></svg>
 
 <div class="studio-layout" data-view="effects">
-<nav class="group-bar category-rail" aria-label="プラグインと素材の切り替え"><button id="library-home-button" class="rail-category" aria-label="プラグイン" title="プラグイン · NOLAB-kid v0.42.0" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></button><span class="rail-divider"></span><button id="open-video-library" class="rail-category" aria-label="作成に使用した動画" title="作成に使用した動画" aria-controls="media-collection"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-film"/></svg><span id="rail-video-count" class="rail-count">0</span></button><button id="open-image-library" class="rail-category" aria-label="作成に使用した画像" title="作成に使用した画像" aria-controls="media-collection"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-image"/></svg><span id="rail-image-count" class="rail-count">0</span></button></nav>
+<nav class="group-bar category-rail" aria-label="プラグインと素材の切り替え"><button id="library-home-button" class="rail-category" aria-label="プラグイン" title="プラグイン · NOLAB-kid v0.42.1" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-grid"/></svg></button><span class="rail-divider"></span><button id="open-video-library" class="rail-category" aria-label="作成に使用した動画" title="作成に使用した動画" aria-controls="media-collection"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-film"/></svg><span id="rail-video-count" class="rail-count">0</span></button><button id="open-image-library" class="rail-category" aria-label="作成に使用した画像" title="作成に使用した画像" aria-controls="media-collection"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-image"/></svg><span id="rail-image-count" class="rail-count">0</span></button></nav>
 <div id="channel-sidebar-slot" class="channel-sidebar-slot"><aside id="channel-sidebar" class="channel-sidebar" aria-label="ライブラリのメニュー"><header class="sidebar-heading"><span id="sidebar-group-name">プラグイン</span><button id="close-channel-sidebar" type="button" class="icon-button drawer-close" aria-label="メニューを閉じる"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button></header><div class="sidebar-scroll"><div id="plugin-sidebar"><nav id="plugin-channels" class="channel-list" aria-label="プラグインの素材"><button id="toggle-template-panel" class="channel-button" data-library-view="templates"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg><span>元素材</span><span id="channel-template-count" class="channel-count"></span></button><button class="channel-button" data-library-view="effects" aria-current="page"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-hash"/></svg><span>作成済みの素材</span><span id="channel-effect-count" class="channel-count">0</span></button></nav><section class="sidebar-groups" aria-label="保存グループ"><div class="sidebar-group-label"><span>保存グループ</span><button id="add-group" class="icon-button" aria-label="グループを追加" title="グループを追加"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div><div id="group-tabs" class="group-tabs" role="tablist" aria-orientation="vertical" aria-label="保存したプラグインのグループ"></div></section></div><div id="media-sidebar" hidden><div class="sidebar-group-label"><span id="media-group-section-title">画像のグループ</span><button id="add-media-group" class="icon-button" type="button" aria-label="素材グループを追加" title="グループを追加"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button></div><div id="media-group-tabs" class="media-group-tabs" role="tablist" aria-orientation="vertical" aria-label="素材グループ"></div></div></div></aside></div>
 <section class="studio-workspace" aria-label="保存ライブラリ"><header class="workspace-toolbar">
   <button id="toggle-channel-sidebar" type="button" aria-label="グループを選ぶ" aria-controls="channels-drawer" aria-expanded="false" aria-haspopup="dialog"><span id="compact-group-name">Main</span><span aria-hidden="true">▾</span></button>
@@ -47,7 +47,7 @@
   <legend>縦動画リング</legend>
   <div class="field-grid">
     <label>動き<select id="spin-motion" data-spin="motion">
-      <option value="wave">回転＋上下</option><option value="fixed">回転のみ</option><option value="pulse">上下＋伸縮</option>
+      <option value="fixed">回転のみ</option><option value="wave">回転＋上下</option><option value="pulse">上下＋伸縮</option>
     </select></label>
     <label>手前の向き<select id="spin-direction" data-spin="direction"><option value="left">← 左へ</option><option value="right">右へ →</option></select></label>
     <label>回転数 <span>回</span><input type="number" id="spin-turns" data-spin="turns" min="0" max="20" step="0.25" title="紹介開始までの回転数。1で一周、0.5で半周"></label>
@@ -64,7 +64,10 @@
     </div>
     <button type="button" class="quiet" id="spin-reset">リングの設定を戻す</button>
   </details>
-  <p id="spin-summary" class="field-help" aria-live="polite"></p>
+  <div class="spin-summary-row">
+    <p id="spin-summary" class="field-help" aria-live="polite"></p>
+    <button type="button" class="quiet" id="spin-level" title="回転のみ・傾き0°に戻す。素材や速さ、紹介の設定は保持します">真横に固定</button>
+  </div>
 </fieldset>
 <fieldset id="spin-pickup" data-mode-only="spin" hidden>
   <label class="pickup-toggle"><input type="checkbox" id="pickup-enabled" aria-controls="pickup-fields">最後に1本をピックアップ</label>
