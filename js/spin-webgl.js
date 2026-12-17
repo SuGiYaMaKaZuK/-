@@ -65,7 +65,7 @@
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     function upload(slot,input) {
-      const {width,height,source,pixels}=input;
+      const {width,height,source,pixels,token}=input;
       if (width>max || height>max) throw new Error('Texture exceeds GPU limit');
       let entry=textures.get(slot);
       if (!entry) {
@@ -76,14 +76,16 @@
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       } else gl.bindTexture(gl.TEXTURE_2D,entry.handle);
-      if (source && source===entry.source && !source.videoWidth) return;
+      if (source && source===entry.source && width===entry.width && height===entry.height &&
+          (!source.videoWidth || (token!==undefined && token===entry.token &&
+          Math.abs(source.currentTime-entry.time)<=.08))) return;
       if (pixels && pixels===entry.pixels) return;
       if (source) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
       else if (entry.width===width && entry.height===height) {
         gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       } else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       gl.generateMipmap(gl.TEXTURE_2D);
-      Object.assign(entry,{source,pixels,width,height});
+      Object.assign(entry,{source,pixels,width,height,token,time:source && source.currentTime});
     }
     function render(w,h,color,panels,images,ctx) {
       if (gl.isContextLost()) throw new Error('GPU context lost');

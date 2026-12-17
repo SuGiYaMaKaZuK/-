@@ -71,7 +71,6 @@
       badge.textContent = mediaCounts[kind];
       badge.hidden = !mediaCounts[kind];
     });
-    $('library-youtube').disabled = busy() || !Library.isAvailable();
     var current = view === 'videos' ? 'open-video-library' : view === 'images' ? 'open-image-library' : 'library-home-button';
     document.querySelectorAll('.rail-category').forEach(function (button) { if (button.id === current) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current'); });
     if (isMedia()) { renderGroups(); renderMedia(); }
@@ -164,26 +163,6 @@
   document.addEventListener('click', function (event) { var button = event.target.closest('button'); if (!button || button.disabled) return; if (navigation.dialog.open && button.id === 'add-group') closeNavigation(); if (view === 'templates' && button.dataset.templateMode) setView('effects', false); }, true);
   narrow.addEventListener('change', layoutChannels); $('group-tabs').addEventListener('click', function () { if (view === 'templates') setView('effects', false); else closeNavigation(); }); $('group-tabs').addEventListener('keydown', function (event) { if (view === 'templates' && /^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|Home|End)$/.test(event.key)) setView('effects', false); });
   document.addEventListener('keydown', function (event) { if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f' || document.querySelector('dialog[open]')) return; event.preventDefault(); event.stopImmediatePropagation(); if (view === 'templates') setView('effects', false); var search = isMedia() ? $('media-collection-search') : $('main-search'); search.focus(); search.select(); }, true);
-  function openYouTube(link) {
-    if (view !== 'videos' || busy() || !Library.isAvailable()) return;
-    var groups = mediaView.mediaGroups.video;
-    var group = groups.groups.find(function(g){return g.id === groups.activeGroupId;});
-    window.CardYouTube.open({
-      link:link, length:10, destination:'登録先　# '+group.name,
-      apply:function(file){
-        if (busy() || view !== 'videos') throw new Error('動画グループを選び直してください。');
-        Library.commit(function(state){Media.register(state,[file],{video:group.id});});
-        $('media-collection-search').value = '';
-        renderMedia();
-        var feedback = $('media-import-status');
-        feedback.textContent = '「# '+group.name+'」に動画を登録しました。';
-        feedback.hidden = false;
-        feedback.classList.remove('error');
-        status(feedback.textContent);
-      }
-    });
-  }
-  $('library-youtube').addEventListener('click',function(){openYouTube();});
   function registerDrop(surface, feedback, available) {
     function report(text, failed) {
       feedback.textContent = text; feedback.hidden = false;
@@ -211,6 +190,6 @@
   });
   ['dragover', 'drop'].forEach(function (name) { window.addEventListener(name, function (event) { event.preventDefault(); }); });
   window.addEventListener('cardreveal:library-changed', refreshLibrary); window.addEventListener('cardreveal:busy', sync);
-  window.CardDiscordUI = { openYouTube:openYouTube, getView: function () { return view; }, showView: function (next) { setView(next, false); }, openNavigation: openNavigation, openTemplates: function () { setView('templates', false); } };
+  window.CardDiscordUI = { getView: function () { return view; }, showView: function (next) { setView(next, false); }, openNavigation: openNavigation, openTemplates: function () { setView('templates', false); } };
   layoutChannels(); refreshLibrary();
 }());

@@ -36,8 +36,7 @@ function setup(options = {}) {
     if (name === 'fs') return fakeFS;
     if (name === 'path') return path;
     if (name === 'url') return url;
-    if (name === 'process') return { env: options.env || {}, platform: 'win32' };
-    if (name === path.join(root, 'js', 'youtube-import.js') && options.importClip) return {importClip:options.importClip};
+    if (name === 'process') return { env: {}, platform: 'win32' };
     if (name === 'child_process' && options.fontScan) return {execFile:options.fontScan};
     if (name === path.join(root, 'js', 'recent-export.js')) return render => render;
     if (name === path.join(root, 'js', 'render.js')) return {
@@ -329,24 +328,4 @@ test('batch review checks only selected originals and rejects missing, directory
     await assert.rejects(api.checkMediaFiles([valid,{path:path.resolve('/tmp/'+name)}]),e=>e.message.includes(name));
   }
   await assert.rejects(api.checkMediaFiles([{path:'invalid/relative.mp4'}]),/場所/);
-});
-
-test('YouTube runs only on demand, serializes with rendering and returns a local file to CEP',async()=>{
-  const folder=path.resolve('/tmp/ローカル 設定'),clip=path.join(folder,'NOLAB-kid','YouTube','YT-test.mp4');
-  const signal=new AbortController().signal,request={link:'youtu.be/AbC_Def-gHi',length:5};
-  let finish,calls=0;
-  const env=setup({env:{LOCALAPPDATA:folder},importClip:async(input,settings)=>{
-    calls++;assert.equal(input,request);assert.equal(settings.base,path.join(folder,'NOLAB-kid'));
-    assert.equal(settings.ffmpeg,path.join(env.root,'bin','ffmpeg.exe'));assert.equal(settings.signal,signal);
-    if(calls===1)await new Promise(resolve=>{finish=resolve;});
-    return {path:clip,name:'テスト · 0秒',reused:calls>1};
-  }});
-  assert.equal(calls,0);
-  const pending=env.api.importYouTube(request,signal);
-  await assert.rejects(env.api.importYouTube(request,signal),/別の処理/);
-  await assert.rejects(env.api.render(env.model.createProject()),/取り込み/);
-  finish();const result=await pending;
-  assert.deepEqual({...result},{path:clip,url:url.pathToFileURL(clip).href,name:'テスト · 0秒',type:'video',resetOffset:true,reused:false});
-  assert.equal((await env.api.importYouTube(request,signal)).reused,true);
-  assert.equal(calls,2);assert.deepEqual(env.scripts,[]);assert.deepEqual(env.writes,[]);
 });

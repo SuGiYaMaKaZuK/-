@@ -37,6 +37,9 @@ async function* readFrames(options) {
   // Keep pre-seek timestamps until fps has selected that frame, including at EOF.
   if (options.displayFrame && options.offset) filters.push('fps=1000:start_time=0:round=up');
   filters.push('setpts=PTS-STARTPTS');
+  const early=!single && options.holdLast && options.frameRate>fps;
+  const rate='fps='+fps+':eof_action=pass:round=up';
+  if (early) filters.push(rate,'trim=duration='+duration);
   if (options.viewport) {
     const {width,height,x,y} = options.viewport;
     filters.push('crop='+width+':'+height+':'+x+':'+y+':exact=1');
@@ -46,7 +49,9 @@ async function* readFrames(options) {
   filters.push('scale=' + size.width + ':' + size.height + ':flags=' + (options.rgba ? 'lanczos' : 'area'));
   // The ring compositor retains the last texture itself. Avoid piping
   // thousands of identical RGBA frames for a short clip.
-  if (!single && options.holdLast) filters.push('fps='+fps+':eof_action=pass:round=up','trim=duration='+duration);
+  if (!single && options.holdLast) {
+    if (!early) filters.push(rate,'trim=duration='+duration);
+  }
   else if (!single) filters.push('fps=' + fps, 'tpad=stop_mode=clone:stop_duration=' + duration, 'trim=duration=' + duration);
   args.push('-vf', filters.join(','));
   if (single) args.push('-frames:v', '1');

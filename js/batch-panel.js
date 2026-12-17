@@ -341,17 +341,5 @@
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
   dialog.addEventListener('close', () => { if (!dialog.open) dispose(); });
-  function openYouTube(link) {
-    const current = session;
-    if (!dialog.open || !current || current.plan) return;
-    window.CardYouTube.open({
-      link, length:current.project.duration, destination:'次の画面で配置先を選べます。',
-      apply(file) {
-        if (current !== session || !dialog.open || current.plan) throw new Error('素材を選び直してください。');
-        picked([file]);
-      }
-    });
-  }
-  $('batch-youtube').addEventListener('click',()=>openYouTube());
-  window.CardBatchPanel = {open,openYouTube};
+  window.CardBatchPanel = {open};
 }());

@@ -1,6 +1,40 @@
 (function () {
   'use strict';
 
+  // In Chromium loadeddata can precede the first drawable video frame.
+  // Listen before assigning src, so a paused poster is not cached as blank.
+  function firstVideoFrame(video, ready) {
+    let loaded=false, presented=false, done=false, request, animation, timer;
+    function cancel() {
+      if (done) return;
+      done=true;
+      video.onloadeddata=null;
+      if (request!==undefined) video.cancelVideoFrameCallback(request);
+      if (animation!==undefined) cancelAnimationFrame(animation);
+      clearTimeout(timer);
+    }
+    function finish() {
+      if (done) return;
+      cancel();
+      ready();
+    }
+    if (video.requestVideoFrameCallback && video.cancelVideoFrameCallback) {
+      request=video.requestVideoFrameCallback(()=>{
+        request=undefined;
+        presented=true;
+        if (loaded) finish();
+      });
+    }
+    video.onloadeddata=()=>{
+      loaded=true;
+      if (presented) return finish();
+      if (request===undefined) animation=requestAnimationFrame(finish);
+      // Older or hidden CEP panels can suspend presentation callbacks.
+      timer=setTimeout(finish,150);
+    };
+    return cancel;
+  }
+
   // A small snapshot keeps a video recognizable without leaving another decoder running.
   function frame(video) {
     if (!video.videoWidth || !video.videoHeight || video.readyState < 2) return null;
@@ -26,10 +60,11 @@
     let active = null;
     function stop() {
       if (!active) return;
-      const {timer, video} = active;
+      const {timer, video, cancel} = active;
       active = null;
       clearTimeout(timer);
-      video.onloadeddata = video.onerror = null;
+      cancel();
+      video.onerror = null;
       video.removeAttribute('src');
       video.load();
     }
@@ -51,7 +86,7 @@
       video.muted = true;
       video.playsInline = true;
       video.preload = 'auto';
-      video.onloadeddata = () => finish(frame(video));
+      active.cancel = firstVideoFrame(video, () => finish(frame(video)));
       video.onerror = () => finish(null);
       video.src = url;
     }
@@ -80,5 +115,5 @@
     }
     return {watch, reset};
   }
-  window.CardMediaThumbs = {frame, display, createQueue};
+  window.CardMediaThumbs = {frame, display, createQueue, firstVideoFrame};
 }());

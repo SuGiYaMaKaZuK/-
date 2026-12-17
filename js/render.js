@@ -170,9 +170,13 @@ async function checkMedia(project, options) {
   const cards = activeCards(project);
   const sources = [];
   const checked = new Map();
+  const total = cards.filter(card=>card.mediaPath).length;
+  let current=0;
   for (let index = 0; index < cards.length; index += 1) {
     const card = cards[index];
     if (!card.mediaPath) continue;
+    if (options.signal && options.signal.aborted) throw cancelled();
+    if (options.onStage) options.onStage({phase:'media',current:++current,total});
     if (options.signal && options.signal.aborted) throw cancelled();
     const offset = card.mediaType === 'video' ? card.mediaOffset || 0 : 0;
     const key = JSON.stringify([card.mediaPath, card.mediaType, offset]);
@@ -182,7 +186,10 @@ async function checkMedia(project, options) {
     }
     sources[index] = await new Promise(function (resolve, reject) {
       let child;
-      const args = ['-hide_banner', '-nostdin', '-loglevel', 'info'];
+      // Probing only one or two pictures does not need a full set of
+      // frame threads or the corresponding decode-ahead buffers.
+      const args = ['-hide_banner', '-nostdin', '-loglevel', 'info', '-filter_threads','1',
+        '-threads',card.mediaType==='video'?'2':'1'];
       if (offset > 0) args.push('-ss', String(offset));
       args.push('-i', card.mediaPath, '-map', '0:v:0', '-vf', 'showinfo=checksum=0');
       if (card.mediaType === 'image') args.push('-vsync', '0');
@@ -191,7 +198,7 @@ async function checkMedia(project, options) {
       let stdout = '';
       let details = '';
       let dimensionBuffer = '';
-      let dimensions = null, pixelFormat, header = '';
+      let dimensions = null, pixelFormat, frameRate, header = '';
       let aborted = false;
       const abort = function () { aborted = true; child.kill(); };
       if (options.signal) options.signal.addEventListener('abort', abort, { once: true });
@@ -202,6 +209,10 @@ async function checkMedia(project, options) {
         // dimensions as they arrive, independently of the truncated error log.
         if (!dimensions && header.length < 32768) header += text.slice(0, 32768 - header.length);
         dimensionBuffer += text;
+        if (!frameRate) {
+          const rate = /config in time_base: [\d/]+,\s*frame_rate:\s*(\d+)\/(\d+)\s/.exec(dimensionBuffer);
+          if (rate && Number(rate[2])>0) frameRate=Number(rate[1])/Number(rate[2]);
+        }
         const format = /\bfmt:(\w+)\s/.exec(dimensionBuffer);
         if (format) pixelFormat = format[1];
         const size = /\bs:(\d+)x(\d+)\b/.exec(dimensionBuffer);
@@ -229,7 +240,7 @@ async function checkMedia(project, options) {
           reject(failure('MEDIA_DIMENSIONS_UNKNOWN', cardLabel(card, index) + 'の画像サイズを確認できません。素材を選び直すか、別の画像・動画形式に変換してお試しください。', details));
           return;
         }
-        resolve(Object.assign(dimensions, { pixelFormat, decoder: alphaSource.webmDecoder(header), singleImage: card.mediaType === 'image' && frames === 1 }));
+        resolve(Object.assign(dimensions, { pixelFormat, frameRate, decoder: alphaSource.webmDecoder(header), singleImage: card.mediaType === 'image' && frames === 1 }));
       });
     });
     checked.set(key, sources[index]);
@@ -284,7 +295,11 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
     y = '\'floor((' + height + '-overlay_h)/2+' + panY + '+0.5)\'';
   }
   const timeline = card.mediaType === 'video' ? ',tpad=start_mode=clone:start_duration=' + startsAt + ':stop_mode=clone:stop_duration=' + duration : '';
-  graph.push('[' + input + ':v]setpts=PTS-STARTPTS,format=rgba,' + transform + ',setsar=1,fps=' + fps + timeline + ',trim=duration=' + duration + '[' + prefix + 'scaled]');
+  // The same timestamp selection can run before expensive conversion and
+  // scaling on high-rate inputs. Keep it after scaling for lower-rate video.
+  const early = card.mediaType==='video' && source && source.frameRate>fps;
+  const rate = ',fps=' + fps;
+  graph.push('[' + input + ':v]setpts=PTS-STARTPTS' + (early ? rate : '') + ',format=rgba,' + transform + ',setsar=1' + (early ? '' : rate) + timeline + ',trim=duration=' + duration + '[' + prefix + 'scaled]');
   graph.push('color=c=' + (fill || 'black@0') + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + duration + ',format=rgba[' + prefix + 'canvas]');
   graph.push('[' + prefix + 'canvas][' + prefix + 'scaled]overlay=x=' + x + ':y=' + y + ':format=auto[' + prefix + 'frame]');
   return prefix + 'frame';
@@ -299,6 +314,18 @@ function repeatStill(project) {
 
 function isStationaryImage(card, source) {
   return !card.mediaPath || (card.mediaType === 'image' && source && source.singleImage);
+}
+
+// A verified still is repeated after compositing. Looping its input too can
+// queue multiple full-resolution decodes before the first frame is ready.
+function mediaInput(args,card,source,fps) {
+  if (card.mediaType==='image') {
+    if (isStationaryImage(card,source)) args.push('-threads','1');
+    else args.push('-loop','1');
+    args.push('-framerate',String(fps));
+  } else if (card.mediaOffset) args.push('-ss',String(card.mediaOffset));
+  if (source && source.decoder) args.push('-c:v',source.decoder);
+  args.push('-i',card.mediaPath);
 }
 
 function buildArgs(project, outputPath, sources, assets) {
@@ -330,9 +357,7 @@ function buildArgs(project, outputPath, sources, assets) {
     // Front is prepared from timeline zero so that the flip does not jump its
     // media stream. tpad freezes the first frame until the visible reveal.
     if (card.mediaPath) {
-      if (card.mediaType === 'image') args.push('-loop', '1', '-framerate', String(fps));
-      else if (card.mediaOffset) args.push('-ss', String(card.mediaOffset));
-      args.push('-i', card.mediaPath);
+      mediaInput(args,card,sources && sources[index],fps);
       const frame = mediaFrame(graph, input, prefix, width, height, project, card, reveal, sources && sources[index], back);
       const hold = isStationaryImage(card, sources && sources[index]) ? ',' + repeatStill(project) : '';
       graph.push('[' + frame + ']drawbox=x=0:y=0:w=iw:h=ih:color=' + border + ':t=' + thickness + hold + '[' + prefix + 'front]');
@@ -397,6 +422,12 @@ function buildSplitArgs(project, outputPath, sources, assets) {
     const points = polygons[index];
     const {x:left, y:top, width, height} = model.splitBounds(points);
     const dropAt = model.splitStart(project, index);
+    const planes = assets && assets.splitPlanes && assets.splitPlanes[index];
+    function plane(name) {
+      args.push('-f','rawvideo','-pixel_format','gray','-video_size',width+'x'+height,
+        '-framerate',String(fps),'-i',planes[name]);
+      return '['+(input++)+':v]';
+    }
     const leftSlope = (points[3].x - points[0].x) / height;
     const rightSlope = (points[2].x - points[1].x) / height;
     const leftEdge = '(' + (points[0].x - left) + '+(' + leftSlope + ')*Y)';
@@ -409,10 +440,7 @@ function buildSplitArgs(project, outputPath, sources, assets) {
     const curve = curves[index];
     const changingDim = curve && curve.segments.length;
     if (card.mediaPath) {
-      if (card.mediaType === 'image') args.push('-loop', '1', '-framerate', String(fps));
-      else if (card.mediaOffset) args.push('-ss', String(card.mediaOffset));
-      if (sources && sources[index] && sources[index].decoder) args.push('-c:v',sources[index].decoder);
-      args.push('-i', card.mediaPath);
+      mediaInput(args,card,sources && sources[index],fps);
       const frame = mediaFrame(graph, input, prefix, width, height, project, card, dropAt, sources && sources[index]);
       graph.push('[' + frame + ']' + (still && changingDim ? repeatStill(project) : 'null') + '[' + prefix + 'media]');
       input += 1;
@@ -435,7 +463,8 @@ function buildSplitArgs(project, outputPath, sources, assets) {
       layer = prefix + 'dim';
     }
     if (leftSlope || rightSlope || points[0].x !== left || points[1].x !== left+width) {
-      graph.push('color=white:s=' + width + 'x' + height + ':r=' + fps + ':d=' + (1 / fps) + ',format=gray,geq=lum=\'255*' + inside + '\'' + repeat + '[' + prefix + 'mask]');
+      if (planes) graph.push(plane('mask') + repeatStill(project) + '[' + prefix + 'mask]');
+      else graph.push('color=white:s=' + width + 'x' + height + ':r=' + fps + ':d=' + (1 / fps) + ',format=gray,geq=lum=\'255*' + inside + '\'' + repeat + '[' + prefix + 'mask]');
       graph.push('[' + layer + ']split[' + prefix + 'rgb][' + prefix + 'alphaSource]');
       graph.push('[' + prefix + 'alphaSource]alphaextract[' + prefix + 'alpha]');
       graph.push('[' + prefix + 'alpha][' + prefix + 'mask]blend=all_mode=multiply[' + prefix + 'maskedAlpha]');
@@ -443,13 +472,19 @@ function buildSplitArgs(project, outputPath, sources, assets) {
       layer = prefix + 'clipped';
     }
     if (settings.borderWidth > 0) {
-      const edges = [];
-      if (points[0].x > 0) edges.push('lte(abs(X-' + leftEdge + ')/' + Math.sqrt(1 + leftSlope * leftSlope) + ',' + settings.borderWidth / 2 + ')');
-      if (points[1].x < project.width) edges.push('lte(abs(X-' + rightEdge + ')/' + Math.sqrt(1 + rightSlope * rightSlope) + ',' + settings.borderWidth / 2 + ')');
-      if (top > 0) edges.push('lte(Y,' + settings.borderWidth / 2 + ')');
-      if (top+height < project.height) edges.push('lte(' + height + '-Y,' + settings.borderWidth / 2 + ')');
-      const boundary = 'min(1,' + edges.join('+') + ')*' + inside;
-      graph.push('color=c=' + color(settings.borderColor, '境界線の色') + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + (1 / fps) + ',format=rgba,geq=r=\'r(X,Y)\':g=\'g(X,Y)\':b=\'b(X,Y)\':a=\'255*(' + boundary + ')\'' + repeat + '[' + prefix + 'border]');
+      if (planes) {
+        graph.push('color=c=' + color(settings.borderColor, '境界線の色') + ':s=' + width + 'x' + height + ':r=' + fps +
+          ':d=' + (1 / fps) + ',format=rgba[' + prefix + 'ink]');
+        graph.push('[' + prefix + 'ink]' + plane('border') + 'alphamerge' + repeat + '[' + prefix + 'border]');
+      } else {
+        const edges = [];
+        if (points[0].x > 0) edges.push('lte(abs(X-' + leftEdge + ')/' + Math.sqrt(1 + leftSlope * leftSlope) + ',' + settings.borderWidth / 2 + ')');
+        if (points[1].x < project.width) edges.push('lte(abs(X-' + rightEdge + ')/' + Math.sqrt(1 + rightSlope * rightSlope) + ',' + settings.borderWidth / 2 + ')');
+        if (top > 0) edges.push('lte(Y,' + settings.borderWidth / 2 + ')');
+        if (top+height < project.height) edges.push('lte(' + height + '-Y,' + settings.borderWidth / 2 + ')');
+        const boundary = 'min(1,' + edges.join('+') + ')*' + inside;
+        graph.push('color=c=' + color(settings.borderColor, '境界線の色') + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + (1 / fps) + ',format=rgba,geq=r=\'r(X,Y)\':g=\'g(X,Y)\':b=\'b(X,Y)\':a=\'255*(' + boundary + ')\'' + repeat + '[' + prefix + 'border]');
+      }
       graph.push('[' + layer + '][' + prefix + 'border]overlay=0:0:format=auto[' + prefix + 'layer]');
       layer = prefix + 'layer';
     }
@@ -481,10 +516,7 @@ function buildHighlightArgs(project, outputPath, sources, assets) {
   let input = 0;
   let frame;
   if (card.mediaPath) {
-    if (card.mediaType === 'image') args.push('-loop', '1', '-framerate', String(fps));
-    else if (card.mediaOffset) args.push('-ss', String(card.mediaOffset));
-    if (sources && sources[0] && sources[0].decoder) args.push('-c:v', sources[0].decoder);
-    args.push('-i', card.mediaPath);
+    mediaInput(args,card,sources && sources[0],fps);
     frame = mediaFrame(graph, input, 'highlight', settings.width, settings.height, project, card, 0, sources && sources[0]);
     input += 1;
   } else {
@@ -611,6 +643,8 @@ async function render(project, options) {
   validate(project, options.outputPath);
   if (options.signal && options.signal.aborted) throw cancelled();
   const sources = await checkMedia(project, options);
+  if (options.onStage) options.onStage({phase:'prepare'});
+  if (options.signal && options.signal.aborted) throw cancelled();
   let assetDirectory;
   try {
     let assets;
@@ -637,7 +671,13 @@ async function render(project, options) {
       }
     } else if (project.mode === 'spin') {
       const frames = require('./spin-export');
-      assets = {frameStream: signal => frames(project, sources, options, signal)};
+      const plan = frames.framePlan(project,sources);
+      const compact = !!plan && !options.disableHeldFrames;
+      assets = {frameStream: signal => frames(project,sources,options,signal,plan,compact)};
+      if (compact) {
+        assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-spin-'));
+        Object.assign(assets,require('./held-frames').create(assetDirectory,project,options,plan.timeline,plan.draw.length));
+      }
     } else if (project.mode === 'showcase' || project.mode === 'relic') {
       const frames = require('./showcase-export');
       assets = {frameStream: signal => frames(project, sources, options, signal)};
@@ -669,6 +709,18 @@ async function render(project, options) {
       if(tail){
         assetDirectory=fs.mkdtempSync(path.join(os.tmpdir(),'card-reveal-tail-'));
         assets=require('./held-frames').create(assetDirectory,project,options,tail.timeline,tail.uniqueCount);
+      }
+    }
+    if (model.splitCount(project) && !options.disableSplitMasks &&
+        (model.splitSettings(project).borderWidth || model.splitSettings(project).angle || project.mode==='trapezoid')) {
+      try {
+        if (!assetDirectory) assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-split-'));
+        if (!assets) assets = {};
+        assets.splitPlanes = await require('./split-masks').prepare(project,assetDirectory,options.signal);
+      } catch (error) {
+        if (options.signal && options.signal.aborted) throw cancelled();
+        // Low disk space or an unwritable temp directory: use the original expressions.
+        if (!['ENOSPC','EACCES','EPERM','EROFS'].includes(error.code)) throw error;
       }
     }
     return await new Promise(function (resolve, reject) {

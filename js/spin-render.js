@@ -16,7 +16,7 @@
 
   // Software path for machines without WebGL 2. Inverse-map pixel centers
   // onto the actual 3D planes. No affine strips, cracks or mirrored backs.
-  function paint(out,w,h,board,tex) {
+  function paint(out,w,h,board,tex,cover) {
     const {inverse:m,shade,opacity}=board;
     const {pixels,width,height,crop}=tex;
     let x0=w,y0=h,x1=0,y1=0;
@@ -31,6 +31,7 @@
     for (let y=yStart;y<yEnd;y++) {
       const my=m[1]*(y+.5)+m[2],ny=m[4]*(y+.5)+m[5],dy=m[7]*(y+.5)+m[8];
       for (let x=xStart,offset=(y*w+xStart)*4;x<xEnd;x++,offset+=4) {
+        if (cover && y>=cover[x] && y<cover[x+w]) continue;
         const inv=1/(m[6]*(x+.5)+dy),u=(m[0]*(x+.5)+my)*inv,v=(m[3]*(x+.5)+ny)*inv;
         const dx=Math.abs(u)-.91,dy0=(Math.abs(v)-1)/spin.aspect+.09;
         if (!(dx<.27 && dy0<.375))continue;
@@ -61,6 +62,12 @@
           const opacity=(pixels[i+3]*a+pixels[j+3]*bc+pixels[k+3]*c+pixels[l+3]*d)/255;
           r=r*opacity+17*(1-opacity);g=g*opacity+20*(1-opacity);b=b*opacity+30*(1-opacity);
         }
+        // Opaque interiors replace the destination even when the source
+        // itself has alpha (it was composited over the panel color above).
+        if (alpha===1 && opacity===1 && rim===0) {
+          out[offset]=r*shade;out[offset+1]=g*shade;out[offset+2]=b*shade;out[offset+3]=255;
+          continue;
+        }
         alpha*=opacity;shadow*=opacity;
         const under=(1-alpha-shadow)*out[offset+3]/255,combined=alpha+shadow+under;
         const tone=(1-rim)*shade*alpha/combined,glint=rim*255*alpha/combined;
@@ -71,10 +78,37 @@
       }
     }
   }
+  // For a level camera, u and the perspective denominator are constant
+  // down each column. The opaque interior of a front face occludes the
+  // back row. Leave the rounded corners, rim, shadow and fading panels to
+  // normal blending. This does not depend on opacity of the input media.
+  function frontCover(w,h,panels) {
+    const spans=new Int32Array(2*w);
+    for (const board of panels) {
+      const m=board.inverse;
+      if (!board.front || board.opacity!==1 || m[1]!==0 || m[7]!==0 || !m[4]) continue;
+      const a=spin.projectPoint(board,-.9,0).x, b=spin.projectPoint(board,.9,0).x;
+      const start=Math.max(0,Math.floor(Math.min(a,b))), end=Math.min(w,Math.ceil(Math.max(a,b)));
+      for(let x=start;x<end;x++) {
+        const X=x+.5, d=m[6]*X+m[8], u=(m[0]*X+m[2])/d;
+        if (Math.abs(u)>.9) continue;
+        // |u| <= .9 and |v| <= .93 are inside both straight sections.
+        // The AA footprint must also be fully inside the face.
+        const du=Math.abs(m[0]-u*m[6]);
+        const dv=(Math.abs(m[3])+Math.abs(m[6])+Math.abs(m[4]))/spin.aspect;
+        if (Math.max(du,dv)>.14*Math.abs(d)) continue;
+        const center=-(m[3]*X+m[5])/m[4], extent=.93*Math.abs(d/m[4]);
+        spans[x]=Math.max(0,Math.ceil(center-extent));
+        spans[w+x]=Math.min(h,Math.floor(center+extent));
+      }
+    }
+    return spans;
+  }
   function software(w,h,color,panels,images) {
     const out=new Uint8ClampedArray(w*h*4);
     if (color[3]) new Uint32Array(out.buffer).fill(new Uint32Array(Uint8Array.from(color).buffer)[0]);
-    for (const board of panels) paint(out,w,h,board,images[board.slot]);
+    const spans=panels.length>1 && panels[0].inverse[7]===0?frontCover(w,h,panels):null;
+    for (const board of panels) paint(out,w,h,board,images[board.slot],board.front?null:spans);
     return out;
   }
 
@@ -117,6 +151,19 @@
     }
     ctx.restore();
   }
+  // A paused frame is unchanged while the editor moves the camera. During
+  // playback use Chromium's presentation counter, not a rounded timecode.
+  // Invalidating while seeking also refreshes the very first paused frame.
+  function frameToken(source) {
+    if (!source.videoWidth) return null;
+    if (source.seeking || source.readyState<2) return NaN;
+    if (source.paused || source.ended) return source.currentTime;
+    if (source.getVideoPlaybackQuality) {
+      const frames=source.getVideoPlaybackQuality().totalVideoFrames;
+      if (frames>0) return -frames;
+    }
+    return NaN;
+  }
   function create(createCanvas, options={}) {
     const cache=new Map(), samples=[], captions=caption.create(createCanvas);
     let renderer, failed=false, restricted=false;
@@ -132,7 +179,8 @@
       const height=input.videoHeight || input.naturalHeight || input.height;
       if (!(width>0 && height>0))return texture(null,slot,base,card,ratio,useGPU,false);
       const crop=spin.crop(base,card,width,height);
-      if (useGPU) return {source:input,width,height,crop};
+      const token=frameToken(input);
+      if (useGPU) return {source:input,width,height,crop,token};
       let entry=cache.get(slot);
       // Avoid reading a full 4K phone video into JS for a small preview.
       const projected=base.pickSlot===slot?Math.max(base.pickWidth,base.width):base.width;
@@ -142,10 +190,11 @@
         const ctx=createCanvas(w,h).getContext('2d',{willReadFrequently:true});
         entry={width:w,height:h,ctx}; cache.set(slot,entry);
       }
-      if (input!==entry.source || (input.videoWidth && input.currentTime!==entry.time)) {
+      if (input!==entry.source || token!==entry.token ||
+          (input.videoWidth && Math.abs(input.currentTime-entry.time)>.08)) {
         entry.ctx.clearRect(0,0,w,h);entry.ctx.drawImage(input,0,0,w,h);
         entry.pixels=entry.ctx.getImageData(0,0,w,h).data;
-        entry.source=input; entry.time=input.currentTime;
+        entry.source=input; entry.time=input.currentTime; entry.token=token;
       }
       entry.crop=crop; return entry;
     }
