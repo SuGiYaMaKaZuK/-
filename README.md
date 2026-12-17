@@ -1,16 +1,33 @@
-# NOLAB-kid v0.42.2
+# NOLAB-kid v0.43.0
 
-Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リング**は真横からの視点で、回転の速さをボタンで選べます。最後に1本を拡大し、紹介文を表示できます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
+Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**YouTubeのリンク** から、取得と編集が許可された公開動画の一部を素材にできます。**縦動画リング**は真横からの視点で、回転の速さをボタンで選べます。最後に1本を拡大し、紹介文を表示できます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.42.2.zip)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.43.0.zip)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.42.2.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.43.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.42.2** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.43.0** を確認できます。
+
+## YouTubeから動画を取り込む
+
+**縦動画リング** を開き、文字入力欄の外で **Ctrl＋V** を押すと、コピーしたYouTubeリンクが入った状態で取り込み画面が開きます。プレビュー上部の **YouTube** からも開けます。[ボタンの場所を見る](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/youtube-entry.png)
+
+1. 通常の動画、短縮リンク（youtu.be）、ショートのいずれかを1件貼ります。再生リスト付きでも動画は1本だけです。
+2. **開始** に秒数か分と秒を入れます。たとえば `1:30` から10秒分なら、開始は `90`、長さは `10` です。リンクの開始時刻も自動で反映します。
+3. **配置先** を選び **取り込む** を押します。空き枠を優先します。「差替」を選ぶとその枠の映像を変更します。**Ctrl＋Z** で戻せます。
+
+![縦動画リングの空き枠に、1分30秒から約10秒を入れる設定例](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/youtube-panel.png)
+
+- カードや分割など、動画に対応するほかの演出では **素材 → 赤い▶** から開きます。「一括配置」からも選べます。先に動画を整理する場合は、左端の **動画** でグループを選び **赤い▶** を押します。
+- 取り込みの長さは **0.5〜120秒** の目安です。対応するH.264のMP4映像を再圧縮せず、音声なしで保存します。動画の圧縮方式で末尾が数フレーム前後したり、元動画の終わりで短くなったりします。演出全体の再生時間は変わりません。
+- **自分で投稿した動画など、YouTubeの利用規約と権利者の許諾の両方で取得・編集が認められた公開動画に限ります。** 限定公開、非公開、配信中、ログインや購入が必要な動画、保護された動画は対象外です。ブラウザーのログイン情報は読み取りません。
+- **取り込む** を押すまで外部への通信はありません。初回はGitHubの公式配布元から [yt-dlp](https://github.com/yt-dlp/yt-dlp) と [Deno](https://github.com/denoland/deno) を計約68 MB取得し、照合後に `%LOCALAPPDATA%\NOLAB-kid\Tools` に保存します。通常の素材選択には不要です。
+- 取得したファイルは `%LOCALAPPDATA%\NOLAB-kid\YouTube` に残ります。同じ動画の同じ区間は再利用します。一覧から削除しても元のMP4と管理用JSONは残ります。保存済みの演出で使うファイルは移動・削除しないでください。
+- YouTube側の変更やネットワークの制限、対応形式の有無により取得できない場合があります。**PCの動画を選ぶ** で手元の元動画を指定すると、選んだファイル全体を使えます。再生開始位置は素材の設定で調整してください。
 
 ## 回転を速くする
 
@@ -87,7 +104,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リ
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.42.2 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.43.0 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 
@@ -334,8 +351,8 @@ v0.28.1では、8種類の演出すべてでProRes 4444のエンコードを高�
 
 ## 開発・確認状況
 
-`npm test` でモデル・ファイル処理・互換性・素材グループを確認します。PlaywrightとChromiumを用意して `node tests/ui-smoke.cjs`、`node tests/editing-ui-smoke.cjs`、`node tests/channels-ui-smoke.cjs`、`node tests/file-drop-ui-smoke.cjs`、`node tests/compact-layout-ui-smoke.cjs`、`node tests/performance-ui-smoke.cjs`、`node tests/alpha-outline-ui-smoke.cjs`、`node tests/quad-ui-smoke.cjs` と `node tests/half-dimming-ui-smoke.cjs` を実行できます。動画確認にはFFmpeg・ffprobeを使用します。パネル利用時にnpmの導入は不要です。
+`npm test` でモデル・ファイル処理・互換性・素材グループを確認します。PlaywrightとChromiumを用意して `node tests/ui-smoke.cjs`、`node tests/editing-ui-smoke.cjs`、`node tests/channels-ui-smoke.cjs`、`node tests/file-drop-ui-smoke.cjs`、`node tests/compact-layout-ui-smoke.cjs`、`node tests/performance-ui-smoke.cjs`、`node tests/alpha-outline-ui-smoke.cjs`、`node tests/quad-ui-smoke.cjs` と `node tests/half-dimming-ui-smoke.cjs` を実行できます。YouTubeの画面は `node tests/youtube-ui-smoke.cjs`、オフラインでの動画処理は `node tests/youtube-render-smoke.cjs` で検証できます。動画確認にはFFmpeg・ffprobeと `@napi-rs/canvas` を使用します。パネル利用時にnpmの導入は不要です。
 
-画面写真はサンプル素材を使い、実際のパネルを操作して撮影したものです。Premiereの通信は模擬しています。**WindowsのインストーラーとPremiere Pro 26.x・27.x実機での連携は未検証です。** [検証結果を見る](https://github.com/SuGiYaMaKaZuK/-/blob/main/検証結果.txt)
+画面写真はサンプル素材を使い、実際のパネルを操作して撮影したものです。Premiereの通信は模擬しています。YouTube本番への接続は検証環境で拒否されたため、切り出しからMOV作成までは自作のローカル動画で確認しました。**WindowsのインストーラーとPremiere Pro 26.x・27.x実機での連携は未検証です。** [検証結果を見る](https://github.com/SuGiYaMaKaZuK/-/blob/main/検証結果.txt)
 
 導入先は `%APPDATA%\Adobe\CEP\extensions\com.cardreveal.panel` です。ローカル開発版を表示するため、インストーラーはHKCUのCSXS.12 PlayerDebugModeを1にします。FFmpegは固定リリースから取得し、SHA-256を照合します。削除にはuninstall-windows.ps1を使います。

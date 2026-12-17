@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.42.2', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.43.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -163,6 +163,23 @@
     for (var i = 0; i < candidates.length; i++) if (fs.existsSync(candidates[i]) && fs.statSync(candidates[i]).isFile()) return candidates[i];
     throw new Error('FFmpegが見つかりません。install-windows.ps1を実行し直すか、binフォルダーにffmpeg.exeを置いてPremiere Proを再起動してください。');
   }
+  var importingClip = false;
+  api.importYouTube = async function (input, signal, progress) {
+    if (importingClip || activeController || activeTitleInsertion) throw new Error('別の処理が終わってからお試しください。');
+    if (nodeProcess.platform !== 'win32') throw new Error('YouTubeの取り込みはWindows版Premiere Proでご利用ください。');
+    var base = nodeProcess.env.LOCALAPPDATA || nodeRequire('os').homedir();
+    if (!path.isAbsolute(base)) throw new Error('動画の保存場所を確認できません。');
+    importingClip = true;
+    try {
+      var importer = nodeRequire(path.join(root, 'js', 'youtube-import.js'));
+      var clip = await importer.importClip(input, {
+        base:path.join(base, 'NOLAB-kid'), ffmpeg:ffmpegPath(), signal:signal, progress:progress
+      });
+      var info = localMedia(clip.path);
+      if (info.type !== 'video') throw new Error('保存した動画を確認できません。');
+      return Object.assign(info, {name:clip.name, reused:clip.reused, resetOffset:true});
+    } finally { importingClip = false; }
+  };
   api.pickMedia = async function (multiple) {
     multiple = multiple === true;
     var result;
@@ -330,6 +347,7 @@
   };
   var exportMovie;
   api.render = async function (project, onProgress, forceRender) {
+    if (importingClip) throw new Error('取り込みが終わってから書き出してください。');
     if (activeController) throw new Error('書き出し中です。完了またはキャンセルしてからお試しください。');
     if (activeTitleInsertion) throw new Error('テロップを挿入中です。完了してからお試しください。');
     var errors = window.CardModel.validate(project);

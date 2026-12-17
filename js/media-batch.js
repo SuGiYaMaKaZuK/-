@@ -99,6 +99,8 @@
     }
     card.mediaPath = source.path || '';
     card.mediaType = source.type;
+    // A downloaded segment already starts at the requested frame.
+    if (source.resetOffset) card.mediaOffset = 0;
     card.name = (source.name || card.mediaPath.split(/[\\/]/).pop() || card.name).slice(0, 100);
   }
   function stage(plan, files, slots, grid) {
