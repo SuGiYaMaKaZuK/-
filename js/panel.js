@@ -151,7 +151,22 @@
       setPlaying(false);currentTime=0;restartOnPlay=false;
     }
   }
+  function spinPeriod(turns) {
+    if(!turns)return '回転なし';
+    var seconds=pickup.start(project)/turns;
+    return '1周 '+Number(seconds.toFixed(seconds<.1?3:2))+'秒';
+  }
   function syncSpin(){
+    // One turn over the available ring time is 1×. Use the existing turns
+    // value for both controls so presets, the preview and export stay in sync.
+    var turns=project.spin.turns,period=spinPeriod(turns);
+    $('spin-period').textContent=period;
+    $('spin-speed-preview').setAttribute('aria-label','先頭から再生、'+period);
+    $('spin-speeds').querySelectorAll('button').forEach(function(button){
+      var speed=Number(button.dataset.spinSpeed);
+      button.setAttribute('aria-pressed',String(speed===turns));
+      button.title=pickup.start(project)+'秒で'+speed+'周 · '+spinPeriod(speed);
+    });
     var level=project.spin.motion==='fixed' && project.spin.tilt===0;
     $('spin-level').disabled=level;
     $('spin-level').textContent=level?'✓ 真横固定':'真横に固定';
@@ -173,15 +188,23 @@
     project.spin[key]=value;
     previewRingEdits();syncSpin();edited();draw();
   });
-  $('spin-level').addEventListener('click',function(){
+  function applyRingSettings(patch) {
     if(!isSpin() || renderBusy)return;
-    Object.assign(project.spin,{motion:'fixed',tilt:0});
+    Object.assign(project.spin,patch);
     previewRingEdits();syncSpin();edited(null);draw();
+  }
+  $('spin-speeds').addEventListener('click',function(event){
+    var button=event.target.closest('[data-spin-speed]');
+    if(button && button.getAttribute('aria-pressed')!=='true')applyRingSettings({turns:Number(button.dataset.spinSpeed)});
   });
-  $('spin-reset').addEventListener('click',function(){
+  $('spin-speed-preview').addEventListener('click',function(){
     if(!isSpin() || renderBusy)return;
-    Object.assign(project.spin,CardSpin.defaults());previewRingEdits();syncSpin();edited(null);draw();
+    setPlaying(false);restartOnPlay=false;currentTime=0;
+    if(!$('editor-panes').hidden)$('tab-preview').click();
+    setPlaying(true);
   });
+  $('spin-level').addEventListener('click',function(){applyRingSettings({motion:'fixed',tilt:0});});
+  $('spin-reset').addEventListener('click',function(){applyRingSettings(CardSpin.defaults());});
   function drawSpin(){
     if(!spinPreview)spinPreview=CardSpinRender.create(spinCanvas);
     var pick=pickup.enabled(project)?pickup.transition(project,currentTime,CardSpin.sequence(project)):null;

@@ -45,6 +45,25 @@ test('new rings rotate at a constant rate around the middle of the frame with no
     }
   }
 });
+test('speed presets multiply only the ring rotation before the same six-second pickup cue',()=>{
+  const p=make();
+  p.duration=6;p.cards.forEach(fill);
+  spin.pickup.toggle(p,true,3);
+  const sources=JSON.stringify(p.cards);
+  for(const turns of [.5,1,1.5,2,3,4]) {
+    p.spin.turns=turns;
+    const base=spin.layout(p);
+    assert.equal(spin.pickup.start(p),6);
+    for(let frame=0;frame<=6*p.fps;frame++) {
+      const t=frame/p.fps,pose=spin.pose(p,t,base);
+      close(pose.phase,-2*Math.PI*turns*t/6);
+      close(pose.tilt,0);close(pose.scale,1);
+    }
+    assert.equal(p.duration,10);
+    assert.equal(spin.scene(p,10)[0].slot,3);
+    assert.equal(JSON.stringify(p.cards),sources);
+  }
+});
 test('level rings stay centered through the pickup and old animated camera presets remain editable',()=>{
   const p=make();spin.pickup.toggle(p,true,3);
   p.spin.pickup.description='気球の旅';

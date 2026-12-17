@@ -616,6 +616,14 @@ body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,b
 #spin-settings .field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
 #spin-settings label, #spin-settings select, #spin-settings input { min-width:0; max-width:100% }
 #spin-settings select { font-size:12px; padding-inline:4px }
+#spin-settings .spin-speed-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:2px; margin:4px 0 2px; font-size:11px; color:#c6cad6 }
+#spin-speed-label small { margin-left:3px; font-size:10px; color:#aeb3c5 }
+#spin-settings #spin-speed-preview { min-height:25px; background:transparent; padding:2px 5px; border:0; color:#c0ccff; font-size:11px; font-variant-numeric:tabular-nums }
+#spin-settings #spin-speed-preview:hover:not(:disabled) { background:#42486c; color:#fff }
+#spin-speeds { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:3px }
+#spin-speeds button { min-width:0; min-height:29px; padding:3px 0; border:1px solid transparent; border-radius:5px; background:#393c43; color:#e2e5f0; font-size:12px; font-weight:500; font-variant-numeric:tabular-nums }
+#spin-speeds button:hover:not(:disabled) { background:#4b5060 }
+#spin-speeds button[aria-pressed=true], #spin-speeds button[aria-pressed=true]:hover { background:#5865f2; border-color:#8690ff; color:#fff; font-weight:700 }
 #spin-settings #spin-details { margin:6px 0 0 }
 #spin-details .field-grid { margin:6px 0 }
 #spin-details #spin-reset { min-height:28px; padding:4px 8px }

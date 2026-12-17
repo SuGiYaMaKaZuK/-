@@ -41,6 +41,11 @@ const file=name=>path.join(dir,name);
     }
     const start=spin.projectPoint(spin.scene(p,0).at(-1),0,0);
     assert.ok(pixel(0,start.x,start.y)[0]>225,'first ring clip');
+    // At 0.2 s the video with the 0.2 s in-point is still green. Applying
+    // the ring's 2× rate to the video as well would expose its blue frames.
+    const near=spin.scene(p,.2).filter(panel=>panel.slot===1).at(-1);
+    const point=spin.projectPoint(near,0,0);
+    assert.ok(pixel(2,point.x,point.y)[1]>205,'clip plays at normal speed during rotation');
     const selection=pickup.transition(p,p.duration,spin.sequence(p));
     const target=pickup.layout(p);
     const end=Math.ceil((pickup.start(p)+selection.seconds)*p.fps-1e-8);
@@ -62,6 +67,7 @@ const file=name=>path.join(dir,name);
     assert.ok(raw.subarray(34*stride,35*stride).equals(raw.subarray(35*stride)),'static tail');
   }
   await check('連続再生',1,false);
+  p.spin.turns=2;
   await check('紹介で再生',1,true);
   Object.assign(p,{width:270,height:480,backgroundMode:'solid'});
   s.title='';await check('縦長の写真',2,true);
@@ -76,7 +82,8 @@ const file=name=>path.join(dir,name);
     assert.equal((await exportProject(p,options)).reused,true);
     s.description+='変更';await exportProject(p,options);assert.equal(encodes,2);
     s.descriptionFont='Yu Gothic';await exportProject(p,options);assert.equal(encodes,3);
-    await exportProject(p,{...options,fontsReady:()=>false});assert.equal(encodes,4);
+    p.spin.turns=3;await exportProject(p,options);assert.equal(encodes,4);
+    await exportProject(p,{...options,fontsReady:()=>false});assert.equal(encodes,5);
   }
   console.log('3 ProRes 4444 MOVs, 108 frames. Continuous playback, replay with in-point, alpha, captions, portrait photo, held frames and font-aware reuse passed.');
 })().finally(()=>fs.rmSync(dir,{force:true,recursive:true})).catch(error=>{console.error(error);process.exitCode=1;});
