@@ -688,6 +688,20 @@
   function extendDuration(){if(isSpin())return;var end=isHighlight() || isMystery() || isSingleItem() || isGallery()?project.duration:(isSplit()?Model.splitEnd(project):Math.max.apply(null,project.cards.map(function(c){return Math.max(c.dropAt+project.dropDuration,c.flipAt+project.flipDuration); })));project.duration=Math.min(120,Math.max(project.duration,Math.ceil(end*10)/10));}
   document.querySelector('.selected-editor').addEventListener('change',function(e){if(renderBusy)return;var input=e.target;if(!input.dataset.field)return;var c=cardByID(input.dataset.card),value=number(input.value,c[input.dataset.field]);if(input.min!=='')value=Math.max(Number(input.min),value);c[input.dataset.field]=value;if(input.dataset.field==='dropAt')c.flipAt=Math.max(c.flipAt,c.dropAt);if(input.dataset.field==='flipAt')c.flipAt=Math.max(c.flipAt,c.dropAt);edited();extendDuration();syncSettings();});
   $('card-count').addEventListener('change',function(){if(renderBusy)return;var count=Math.max(1,Math.min(12,Math.round(number(this.value,project.cards.length))));project=Model.resizeCards(project,count) || project;if(!cardByID(selected))selected=project.cards[0].id;edited();synchronizeMedia();syncSettings();status(isSpin()?'素材枠を'+count+'個に変更しました。':'枚数を変更しました。「横一列」「グリッド」で整列できます。');});
+  var linePanel=window.CardLinePanel.create({
+    project:function(){return project;},
+    busy:function(){return renderBusy;},
+    change:function(full){
+      setPlaying(false);currentTime=project.duration;restartOnPlay=true;
+      edited();
+      if(full)syncSettings();else draw();
+    },
+    play:function(){
+      if(!$('editor-panes').hidden)$('tab-preview').click();
+      setPlaying(false);restartOnPlay=false;currentTime=0;setPlaying(true);
+    },
+    status:status
+  });
   function syncMode(){
     var mode=project.mode || 'cards';document.body.dataset.mode=mode;
     document.querySelectorAll('[data-mode-only]').forEach(function(el){el.hidden=el.dataset.modeOnly.split(' ').indexOf(mode)<0;});
@@ -757,6 +771,17 @@
       $('preview-keyboard-help').textContent='矢印で素材を移動 · Space再生';
       $('background-badge').textContent='演出背景付き';
       $('export-background-help').textContent='紫の背景と回転する素材、名前、紹介文を書き出します。';
+    }
+    $('tab-media').textContent=mode==='line'?'データ':'素材';
+    $('pane-media').setAttribute('aria-label',mode==='line'?'グラフのデータ':'カードの素材');
+    if(mode==='line'){
+      linePanel.sync();
+      $('preview-title').textContent='折れ線グラフ';
+      $('preview').setAttribute('aria-label','折れ線グラフのプレビュー。Spaceで再生・一時停止');
+      $('preview-keyboard-help').textContent='Spaceで再生・一時停止';
+      $('mode-note').textContent='データ順に左から線を描きます';
+      $('source-description').textContent='項目名と数値を入力。↑ ↓ で順番を変更。';
+      document.querySelector('#advanced-settings summary').textContent='画面サイズ・フレームレート';
     }
     if(mode==='pips'){
       document.querySelectorAll('[data-pip]').forEach(function(input){input.value=project.pips[input.dataset.pip] || '';});
@@ -902,6 +927,10 @@
     renderCards();renderEditor();fitPreview(true);draw();
   }
   document.querySelectorAll('[data-setting]').forEach(function(input){input.addEventListener('change',function(){if(renderBusy)return;var key=input.dataset.setting;if(input.type==='color')project[key]=input.value;else{var value=number(input.value,project[key]);if(input.hasAttribute('min'))value=Math.max(Number(input.min),value);if(input.hasAttribute('max'))value=Math.min(Number(input.max),value);if(['width','height','fps','cardWidth','cardHeight'].indexOf(key)>=0)value=Math.round(value);if(key==='width' || key==='height')value=Math.round(value/2)*2;project[key]=value;
+    if (project.mode==='line' && key==='duration') {
+      CardLineChart.setTiming(project,key,value);
+      currentTime=project.duration;
+    }
     if (pickup.enabled(project) && key==='duration') {
       pickup.setTiming(project,value-project.spin.pickup.duration,project.spin.pickup.duration);
       if (project.duration>value+1e-6) status('紹介の長さを保つため、全体を'+project.duration+'秒にしました。');
@@ -912,7 +941,7 @@
       if (value<minLength) status('5枚の設定時刻に合わせて、演出の長さを'+minLength+'秒にしました。');
     }
     }edited();if(key==='dropDuration' || key==='flipDuration')extendDuration();syncSettings();});});
-  $('output-preset').addEventListener('change',function(){if(renderBusy)return;if(this.value==='custom'){$('advanced-settings').open=true;return;}var oldW=project.width,oldH=project.height;project.width=this.value==='portrait'?1080:1920;project.height=this.value==='portrait'?1920:1080;if(project.highlight){project.highlight.x=Math.round(project.highlight.x/oldW*project.width);project.highlight.y=Math.round(project.highlight.y/oldH*project.height);}project.cards.forEach(function(c){c.x=Math.round(c.x/oldW*project.width);c.y=Math.round(c.y/oldH*project.height);});edited();syncSettings();status('動画の向きを変更しました。カードの位置を確認してください。');});
+  $('output-preset').addEventListener('change',function(){if(renderBusy)return;if(this.value==='custom'){$('advanced-settings').open=true;return;}var oldW=project.width,oldH=project.height;project.width=this.value==='portrait'?1080:1920;project.height=this.value==='portrait'?1920:1080;if(project.highlight){project.highlight.x=Math.round(project.highlight.x/oldW*project.width);project.highlight.y=Math.round(project.highlight.y/oldH*project.height);}project.cards.forEach(function(c){c.x=Math.round(c.x/oldW*project.width);c.y=Math.round(c.y/oldH*project.height);});edited();syncSettings();status(project.mode==='line'?'動画の向きを変更しました。':'動画の向きを変更しました。カードの位置を確認してください。');});
   document.querySelectorAll('[data-layout]').forEach(function(button){button.addEventListener('click',function(){if(renderBusy)return;try{project=Model.arrange(project,button.dataset.layout,selected) || project;}catch(e){reportError(e,'この画面サイズには並べられません。画面かカードのサイズを調整してください。');return;}edited();currentTime=Math.min(project.duration,Math.max.apply(null,project.cards.map(function(c){return c.dropAt+project.dropDuration;})));setPlaying(false);syncSettings();status(button.dataset.layout==='center'?'選んだカードを画面の中央に移動しました。':'カードを並べました。ドラッグでさらに調整できます。');});});
   $('flip-now').addEventListener('click',function(){if(renderBusy)return;var c=cardByID(selected);if(isMystery()){setPlaying(false);setOpening(project.cards.indexOf(c),currentTime);return;}c.flipAt=Math.max(c.dropAt,currentTime);edited();extendDuration();syncSettings();status(c.flipAt>currentTime?'登場より前にはめくれないため、登場時刻に合わせました。':'選んだカードが'+currentTime.toFixed(2)+'秒からめくれるようにしました。');});
   $('sequence-cards').addEventListener('click',function(){if(renderBusy)return;var interval=Math.max(.1,Math.min(10,number($('sequence-interval').value,.8)));$('sequence-interval').value=interval;try{project=Model.sequence(project,currentTime,interval) || project;edited();syncSettings();status('現在の位置から、'+interval+'秒間隔でめくるようにしました。');}catch(e){reportError(e,'この時刻からは設定できません。再生位置か間隔を短くしてください。');}});
@@ -1115,7 +1144,7 @@
       drawScene(ctx,project,currentTime,source && source.ready ? source.el : null);
       $('current-time').textContent=currentTime.toFixed(2);$('scrub').value=currentTime;return;
     }
-    if(project.mode==='pips'){CardPips.draw(ctx,project,currentTime);$('current-time').textContent=currentTime.toFixed(2);$('scrub').value=currentTime;return;}
+    if(project.mode==='pips' || project.mode==='line'){(project.mode==='line'?CardLineChart:CardPips).draw(ctx,project,currentTime);$('current-time').textContent=currentTime.toFixed(2);$('scrub').value=currentTime;return;}
     if (isMystery()) {
       var images=activeCards().map(function(card,i) {
         var source=media[card.id]; if (!source) return null;
@@ -1154,7 +1183,7 @@
   function pointerPosition(e){var r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*project.width,y:(e.clientY-r.top)/r.height*project.height};}
   function highlightLocal(p){var h=project.highlight,r=-h.rotation*Math.PI/180,dx=p.x-h.x,dy=p.y-h.y;return{x:dx*Math.cos(r)-dy*Math.sin(r)+h.width/2,y:dx*Math.sin(r)+dy*Math.cos(r)+h.height/2};}
   canvas.addEventListener('pointerdown',function(e){
-    if(renderBusy || project.mode==='pips' || e.button!==0)return;canvas.focus({preventScroll:true});flushHistory();var p=pointerPosition(e);
+    if(renderBusy || project.mode==='pips' || project.mode==='line' || e.button!==0)return;canvas.focus({preventScroll:true});flushHistory();var p=pointerPosition(e);
     if(isSpin()){
       setPlaying(false);
       var pick=CardSpin.hitTest(project,currentTime,p);
@@ -1204,7 +1233,7 @@
     }
     if(drag){var kind=drag.kind,invalid=drag.invalid;drag=null;edited(null);canvas.classList.remove('dragging');highlightPending=false;clearTimeout(highlightTimer);draw();status(invalid?'線が交差するため、最後に有効だった位置を保ちました。':(kind==='vertex'?'頂点の形を変更しました。':(kind==='highlight'?'画像と枠を移動しました。':'カードを移動しました。')),invalid);}}
   canvas.addEventListener('pointerup',finishDrag);canvas.addEventListener('pointercancel',finishDrag);
-  canvas.addEventListener('keydown',function(event){if(renderBusy || project.mode==='pips' || drag || event.ctrlKey || event.metaKey || event.altKey)return;var step=event.shiftKey?10:1,dx=0,dy=0;if(event.key==='ArrowLeft')dx=-step;else if(event.key==='ArrowRight')dx=step;else if(event.key==='ArrowUp')dy=-step;else if(event.key==='ArrowDown')dy=step;else return;event.preventDefault();setPlaying(false);
+  canvas.addEventListener('keydown',function(event){if(renderBusy || project.mode==='pips' || project.mode==='line' || drag || event.ctrlKey || event.metaKey || event.altKey)return;var step=event.shiftKey?10:1,dx=0,dy=0;if(event.key==='ArrowLeft')dx=-step;else if(event.key==='ArrowRight')dx=step;else if(event.key==='ArrowUp')dy=-step;else if(event.key==='ArrowDown')dy=step;else return;event.preventDefault();setPlaying(false);
     var c=cardByID(selected),h=project.highlight;
     if(isHighlight() && polygonEditing && h.shape==='polygon'){var p=h.points[selectedPoint];if(!changePoint(selectedPoint,Math.max(0,Math.min(1,p.x+dx/h.width)),Math.max(0,Math.min(1,p.y+dy/h.height))))return;}
     else if(isHighlight()){h.x=Math.max(-2*project.width,Math.min(2*project.width,h.x+dx));h.y=Math.max(-2*project.height,Math.min(2*project.height,h.y+dy));syncHighlightControls();}
@@ -1218,6 +1247,7 @@
     if(isGallery())return project.duration*.50;
     if(project.mode==='relic')return Math.min(1.6,project.duration*.5);
     if(isShowcase())return Math.min(2,project.duration*.5);
+    if(project.mode==='line')return project.duration;
     if(project.mode==='pips')return 0;
     if(isMystery())return Math.min(2,project.mystery.revealAt*.55);
     if(isHighlight())return 0;
@@ -1256,7 +1286,7 @@
   $('sample-project').addEventListener('click',function(){if(renderBusy)return;if(dirty && !window.confirm('現在の設定をサンプルに置き換えます。保存していない変更は失われます。よろしいですか？'))return;var sampleMode=project.mode || 'cards',sample=Bridge.sampleProject?Bridge.sampleProject(sampleMode,Model.splitCount(project)):Promise.resolve((function(){var p=Model.createProject(sampleMode),files=['boss.png','treasure.png','quest.png','portal.png'];if(sampleMode==='quad')Model.setQuadCount(p,Model.splitCount(project));p.cards.forEach(function(card,i){card.name=['ボス','宝箱','次のクエスト','ポータル'][i%files.length];card.mediaPath=new URL('examples/media/'+files[i%files.length],window.location.href).href;card.mediaType='image';});return p;}()));Promise.resolve(sample).then(function(p){if(project.mode!==sampleMode)return;p=Model.setMode(p,sampleMode);replaceProject(p);restartOnPlay=false;currentTime=0;setPlaying(true);status('サンプルを再生しています。「素材を変更」で自分の画像・動画に替えられます。');}).catch(function(e){reportError(e,'サンプルを開けませんでした。素材を選んで作成を始められます。');});});
   $('save-project').addEventListener('click',function(){if(renderBusy)return;if(Bridge.saveProject)Promise.resolve(Bridge.saveProject(project)).then(function(result){if(result!==null){dirty=false;status('設定を保存しました。');}}).catch(function(e){reportError(e,'設定を保存できませんでした。保存先を確認してください。');});else{var blob=new Blob([JSON.stringify(project,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='card-reveal.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},2000);dirty=false;status('設定を保存しました。ブラウザーで選んだ素材は、開くときに選び直してください。');}});
   $('load-project').addEventListener('click',function(){if(renderBusy)return;if(Bridge.hasHost && Bridge.loadProject)Bridge.loadProject().then(replaceProject).catch(function(e){reportError(e,'設定を開けませんでした。対応するJSONファイルを選んでください。');});else{$('project-input').value='';$('project-input').click();}});$('project-input').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(){try{replaceProject(JSON.parse(reader.result));}catch(err){reportError(err,'設定を開けませんでした。対応するJSONファイルを選んでください。');}};reader.readAsText(f);});
-  function busy(value){renderBusy=value;$('spin-settings').disabled=value;$('spin-pickup').disabled=value;$('half-dim').disabled=value;syncHistory();$('cancel-render').hidden=!value;$('render-progress').hidden=!value;document.querySelectorAll('textarea,#spin-add,#spin-reset,#preview-mystery-item,input:not([type=range]),[data-media-adjust],#reset-media,#center-media,#open-batch,#detach-card-media,[data-preset],[data-highlight-setting],[data-layer-setting],[data-layer-enabled],[data-layer-select],#layer-list button,#add-layer,#reset-layers,#fit-highlight,#edit-polygon,#add-point,#remove-point,#selected-point,#point-x,#point-y,select,[data-layout],[data-mode-value],#sample-project,#sequence-cards,#flip-now,#save-project,#load-project,.media-button,.reorder button,#open-output,#retry-import').forEach(function(el){el.disabled=value;});$('render').disabled=value || !Bridge.hasHost;$('compact-render-label').textContent=value?'作成中':'書き出し';$('render').firstElementChild.textContent=value?'動画を作成しています…':'動画を作成して読み込む';window.dispatchEvent(new CustomEvent('cardreveal:busy',{detail:{busy:value}}));if(!value){renderCards();syncMediaControls();if(isHighlight()){renderLayers();syncPointControls();}}}
+  function busy(value){renderBusy=value;$('line-data').disabled=value;$('line-settings').disabled=value;$('spin-settings').disabled=value;$('spin-pickup').disabled=value;$('half-dim').disabled=value;syncHistory();$('cancel-render').hidden=!value;$('render-progress').hidden=!value;document.querySelectorAll('textarea,#spin-add,#spin-reset,#preview-mystery-item,input:not([type=range]),[data-media-adjust],#reset-media,#center-media,#open-batch,#detach-card-media,[data-preset],[data-highlight-setting],[data-layer-setting],[data-layer-enabled],[data-layer-select],#layer-list button,#add-layer,#reset-layers,#fit-highlight,#edit-polygon,#add-point,#remove-point,#selected-point,#point-x,#point-y,select,[data-layout],[data-mode-value],#sample-project,#sequence-cards,#flip-now,#save-project,#load-project,.media-button,.reorder button,#open-output,#retry-import').forEach(function(el){el.disabled=value;});$('render').disabled=value || !Bridge.hasHost;$('compact-render-label').textContent=value?'作成中':'書き出し';$('render').firstElementChild.textContent=value?'動画を作成しています…':'動画を作成して読み込む';window.dispatchEvent(new CustomEvent('cardreveal:busy',{detail:{busy:value}}));if(!value){renderCards();syncMediaControls();if(isHighlight()){renderLayers();syncPointControls();}}}
   function showResult(result){lastOutput=result.outputPath;$('export-result').hidden=false;$('result-heading').textContent=result.imported?(result.reused?'前回のMOVをPremiereに読み込みました':'Premiereに読み込みました'):'動画を保存しました';$('result-message').textContent=result.imported?'プロジェクトパネルの動画を、タイムラインの上のトラックにドラッグしてください。':'動画の作成は完了しています。Premiereへの読み込みをやり直すか、保存した動画を手動で読み込めます。';$('result-path').textContent=result.outputPath || '';$('open-output').hidden=!Bridge.openOutputFolder;$('retry-import').hidden=result.imported || !Bridge.importRendered;if(result.importError){$('error-details').hidden=false;$('error-text').textContent=result.importError;}}
   function updateRenderProgress(progress){
     var value=typeof progress==='number' ? progress : (progress && progress.progress || 0);
@@ -1343,6 +1373,11 @@
     if(snapshot && snapshot.mode==='showcase'){
       c.save();c.scale(w/snapshot.width,h/snapshot.height);CardShowcase.draw(c,snapshot,snapshot.duration*.5,null);c.restore();return;
     }
+    if(snapshot && snapshot.mode==='line'){
+      var fit=Math.min(w/snapshot.width,h/snapshot.height);
+      c.save();c.translate((w-snapshot.width*fit)/2,(h-snapshot.height*fit)/2);
+      c.scale(fit,fit);CardLineChart.draw(c,snapshot,snapshot.duration);c.restore();return;
+    }
     if(snapshot && snapshot.mode==='pips'){
       c.save();c.scale(w/snapshot.width,h/snapshot.height);CardPips.draw(c,snapshot,1.6+snapshot.pips.interval*2);c.restore();return;
     }
@@ -1395,6 +1430,7 @@
     if(renderBusy)return;window.CardLibrary.applyPlacement(project,selected,asset);matchPickup();var c=cardByID(selected);loadMedia(c,{path:c.mediaPath,type:c.mediaType});edited();renderCards();renderEditor();draw();status('素材と配置の素材と大きさ・X/Yを適用しました。動きと枠の設定はそのままです。');
   },isDirty:function(){return dirty;},setDirty:function(value){dirty=!!value;},isBusy:function(){return renderBusy;},isMediaPending:function(){return activeCards().some(function(c){return media[c.id] && !media[c.id].ready && !media[c.id].failed;});},pause:function(){setPlaying(false);},fit:fitPreview,thumbnail:function(snapshot){
     var target=document.createElement('canvas');target.width=320;target.height=180;
+    if(snapshot && snapshot.mode==='line'){drawPresetThumbnail(target,{},snapshot);return target.toDataURL('image/jpeg',.86);}
     var context=target.getContext('2d');
     try{context.fillStyle='#101114';context.fillRect(0,0,320,180);var factor=Math.min(320/canvas.width,180/canvas.height),w=canvas.width*factor,h=canvas.height*factor;context.drawImage(canvas,(320-w)/2,(180-h)/2,w,h);return target.toDataURL('image/jpeg',.72);}catch(error){
       target=document.createElement('canvas');var p=snapshot || project,mode=p.mode || 'cards',item={kind:mode==='highlight'?'highlight':(Model.splitCount(p)?'split':'row'),colors:['#4ea1ff','#ef9b35']};

@@ -107,6 +107,9 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
   }
   async function pack(state, scope, destination, options = {}) {
     const {sources, data, total, summary} = await measure(state, scope, options);
+    if (options.legacy && data.bundle.presets.some(p=>p.project.mode==='line')) {
+      throw new Error('折れ線グラフの共有には両方のPCでv0.45以降が必要です。');
+    }
     if (options.legacy && data.bundle.presets.some(p=>p.project.mode==='spin')) {
       const pickup=data.bundle.presets.some(p=>p.project.mode==='spin' && p.project.spin.pickup && p.project.spin.pickup.enabled);
       throw new Error('縦動画リングの共有には両方のPCで'+(pickup?'v0.42':'v0.41')+'以降が必要です。');

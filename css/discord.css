@@ -660,3 +660,46 @@ body[data-mode=spin] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff; 
 #pickup-fields #pickup-play:hover:not(:disabled) { background:#4752c4 }
 #pickup-fields #pickup-limit { color:#ffacaf; margin:0 }
 body[data-mode=spin] #preview.in-pickup { cursor:pointer }
+
+/* Spreadsheet and appearance controls for the line chart. */
+body[data-mode="line"] #background-badge,body[data-mode="line"] .selected-editor,body[data-mode="line"] #sample-project,
+body[data-mode="line"] #open-sabu-picker,body[data-mode="line"] #pane-media > .media-tools,
+body[data-mode="line"] #cards-list,body[data-mode="line"] #missing-media-warning { display:none }
+body[data-mode="line"] #preview { cursor:default }
+@media(min-width:881px) {
+  .discord-ui[data-mode="line"] #editor-dialog .workspace {
+    grid-template-columns:clamp(248px,23%,295px) minmax(0,1fr) clamp(258px,24%,318px)
+  }
+}
+#line-data { margin:0; padding:0; border:0; min-width:0; width:100%; flex:0 0 auto }
+#line-data legend { margin:0 0 10px; padding:0; width:100%; font-size:13px }
+#line-count { float:right; color:#aaafc0; font-weight:500; font-size:11px; font-variant-numeric:tabular-nums }
+#line-data input,#line-data textarea,#line-settings input,#line-settings select { min-width:0; max-width:100% }
+#line-data label,#line-settings label { min-width:0 }
+#line-data input { width:100%; height:31px; padding:4px 6px; font-size:12px; border-radius:5px }
+#line-data .line-head,.line-toolbar,.line-checks,.line-style { display:grid; grid-template-columns:1fr 1fr; gap:7px }
+#line-data .line-head { grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) }
+#line-data .line-toolbar { margin:10px 0 }
+#line-data button { min-height:30px; padding:3px 2px; font-size:12px; border-radius:5px }
+#line-data .line-row {
+  display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) repeat(3,24px);
+  gap:3px; align-items:center; margin-bottom:4px
+}
+#line-data .line-labels { font-size:11px; color:#c5c8d4; padding-left:3px }
+#line-data .line-labels span:last-child,#line-data [data-point=value] { text-align:right; font-variant-numeric:tabular-nums }
+#line-data .line-row button { background:transparent; border:0; font-size:15px; color:#c4cad9 }
+#line-data .line-row button:hover:enabled { background:#484b59; color:#fff }
+#line-data .line-row button[data-action=remove]:hover:enabled { background:#903640 }
+#line-data .line-row button:disabled { opacity:.28 }
+#line-data #line-play,#line-data #line-apply { background:#4d5ad4; color:#fff; border:0 }
+#line-data #line-play { margin-top:9px; width:100%; height:33px }
+#line-data #line-play:hover,#line-data #line-apply:hover { background:#5865f2 }
+#line-data #line-text { display:block; padding:7px; width:100%; resize:vertical; min-height:90px; line-height:1.6; tab-size:4 }
+#line-data #line-error { font-size:12px; margin:7px 0; color:#ffb9b9 }
+#line-data input[aria-invalid=true] { border-color:#fc8088 }
+#line-settings .line-style { grid-template-columns:repeat(3,minmax(0,1fr)); margin:10px 0 }
+#line-settings .line-style input { width:100%; height:30px }
+#line-settings .line-checks { margin-bottom:9px }
+#line-settings .line-checks label { display:flex; align-items:center; gap:6px; cursor:pointer }
+#line-settings input[type=checkbox] { margin:0; width:16px; height:16px; accent-color:#5865f2; cursor:pointer }
+#line-settings .font-field { margin-top:6px }

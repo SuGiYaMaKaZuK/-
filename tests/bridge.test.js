@@ -8,6 +8,7 @@ const url = require('node:url');
 const bridgeSource = fs.readFileSync(path.join(__dirname, '../js/bridge.js'), 'utf8');
 const orderSource = fs.readFileSync(path.join(__dirname, '../js/motion-order.js'), 'utf8');
 const fontsSource = fs.readFileSync(path.join(__dirname, '../js/fonts.js'), 'utf8');
+const chartSource = fs.readFileSync(path.join(__dirname, '../js/line-chart.js'), 'utf8');
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
 const pickupSource = fs.readFileSync(path.join(__dirname, '../js/spin-pickup.js'), 'utf8');
 const spinSource = fs.readFileSync(path.join(__dirname, '../js/spin.js'), 'utf8');
@@ -76,6 +77,7 @@ function setup(options = {}) {
   const context = vm.createContext({ window, module: { exports: {} }, require: nodeRequire, AbortController, console });
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
+  vm.runInContext(chartSource, context);
   vm.runInContext(pipsSource, context);
   vm.runInContext(pickupSource, context);
   vm.runInContext(spinSource, context);
@@ -112,6 +114,7 @@ test('browser-only preview can load bundled samples without any CEP or Node glob
   const context = vm.createContext({ window, URL });
   vm.runInContext(orderSource, context);
   vm.runInContext(fontsSource, context);
+  vm.runInContext(chartSource, context);
   vm.runInContext(pipsSource, context);
   vm.runInContext(pickupSource, context);
   vm.runInContext(spinSource, context);

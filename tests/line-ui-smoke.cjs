@@ -1,0 +1,143 @@
+'use strict';
+const assert=require('node:assert/strict'), path=require('node:path'),fs=require('node:fs');
+const {chromium}=require('playwright');
+const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720}}),errors=[];
+    const base='http://127.0.0.1:8193',ui=s=>page.locator(s),field=k=>ui('[data-line="'+k+'"]');
+    const state=()=>page.evaluate(()=>CardPanel.getProject());
+    const cell=(i,key)=>ui('#line-rows [data-index="'+i+'"] [data-point="'+key+'"]');
+    const action=(i,key)=>ui('#line-rows [data-index="'+i+'"] [data-action="'+key+'"]');
+    const change=async (target,value)=>{await target.fill(value);await target.press('Tab');};
+    const capture=async name=>{
+      if(!process.env.LINE_SHOTS)return;
+      fs.mkdirSync(process.env.LINE_SHOTS,{recursive:true});
+      await page.mouse.move(0,0);
+      await page.screenshot({path:path.join(process.env.LINE_SHOTS,name+'.png')});
+    };
+    page.on('pageerror',e=>errors.push(e.stack));
+    await page.route(base+'/**',route=>{
+      const file=path.resolve(root,'.'+new URL(route.request().url()).pathname);
+      // Native UI state without a real Premiere process. The MOV smoke test
+      // runs the unmodified CEP bridge against FFmpeg.
+      if(file===path.join(root,'js','bridge.js')){
+        const shim='window.CardBridge.hasHost=true;window.CardBridge.render=(p,progress)=>new Promise(done=>{window.rendered=JSON.parse(JSON.stringify(p));progress(.6);window.finishMovie=()=>done({outputPath:"chart.mov",imported:true});});';
+        return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(file,'utf8')+'\n'+shim});
+      }
+      return file.startsWith(root+path.sep)?route.fulfill({path:file}):route.abort();
+    });
+    await page.goto(base+'/index.html');
+    assert.equal(await ui('[data-template-mode]').count(),12);
+    assert.equal(await ui('#channel-template-count').innerText(),'12');
+    await ui('#empty-open-templates').click();await ui('#template-line').click();
+    assert.equal((await state()).mode,'line');
+    assert.equal(await ui('#line-rows .line-row').count(),7);
+    assert.equal(await ui('#line-settings').isVisible(),true);
+    assert.equal(await ui('#cards-list').isVisible(),false);
+    assert.equal(await ui('#motion-order').isVisible(),false);
+    assert.equal(await ui('#current-time').textContent(),'6.00');
+    assert.deepEqual(errors,[]);assert.ok(await ui('#render').isEnabled());
+    await capture('line-panel');
+    await ui('#render').click();
+    assert.equal(await ui('#compact-render-label').textContent(),'60%');
+    assert.ok(await field('title').isDisabled());
+    assert.ok(await ui('#line-add').isDisabled());
+    assert.deepEqual(await page.evaluate(()=>window.rendered),await state());
+    await page.evaluate(()=>window.finishMovie());
+    await page.waitForFunction(()=>!document.getElementById('render').disabled);
+    assert.ok(await ui('#line-add').isEnabled());
+    await field('title').fill('日本語の折れ線テスト');await field('unit').fill('万円');
+    await cell(0,'label').fill('初戦');await cell(0,'label').press('Enter');
+    assert.ok(await cell(0,'value').evaluate(el=>el===document.activeElement));
+    await cell(0,'value').fill('−１２．５');await cell(0,'value').press('Enter');
+    assert.equal((await state()).line.points[0].value,-12.5);
+    await cell(1,'value').fill('12.345');await cell(1,'value').press('6');await cell(1,'value').press('Tab');
+    assert.equal(await cell(1,'value').inputValue(),'42');
+    assert.ok(await ui('#line-error').isVisible());
+    await action(0,'down').click();
+    assert.deepEqual((await state()).line.points[1],{label:'初戦',value:-12.5});
+    await ui('#undo-edit').click();assert.equal((await state()).line.points[0].label,'初戦');
+    await ui('#redo-edit').click();assert.equal((await state()).line.points[1].label,'初戦');
+    await action(1,'up').click();await ui('#line-add').click();
+    assert.equal((await state()).line.points.length,8);
+    await action(7,'remove').click();assert.equal((await state()).line.points.length,7);
+    await cell(2,'label').evaluate(el=>{
+      const clipboardData=new DataTransfer();
+      clipboardData.setData('text/plain','3月\t-1,211\r\n');
+      el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+    });
+    assert.deepEqual((await state()).line.points[2],{label:'3月',value:-1211});
+    assert.equal((await state()).line.points.length,7);
+    const before=await state();
+    await ui('#line-bulk').click();await ui('#line-text').fill('1月,15\n2月,失敗\n3月,-10');
+    await ui('#line-apply').click();assert.match(await ui('#line-error').textContent(),/2行目/);
+    assert.deepEqual(await state(),before);
+    await ui('#line-text').press('Escape');assert.equal(await ui('#line-paste').isVisible(),false);
+    assert.ok(await ui('#editor-dialog').isVisible());
+    await ui('#line-bulk').click();
+    await ui('#line-text').fill('項目名\t数値\r\n１月\t1,000.2\r\n２月\t－５２\r\n３月\t72');
+    await ui('#line-text').press('Control+Enter');
+    assert.deepEqual((await state()).line.points,[{label:'１月',value:1000.2},{label:'２月',value:-52},{label:'３月',value:72}]);
+    await cell(1,'label').evaluate(el=>{
+      const clipboardData=new DataTransfer();
+      clipboardData.setData('text/plain','<b>前半</b>\t-25\n後半\t20\n');
+      el.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+    });
+    assert.equal((await state()).line.points.length,2);
+    assert.equal(await cell(0,'label').inputValue(),'<b>前半</b>');
+    assert.equal(await ui('#line-rows b').count(),0);
+    assert.equal(await action(0,'remove').isDisabled(),true);
+    await ui('#undo-edit').click();assert.deepEqual((await state()).line.points.map(row=>row.value),[1000.2,-52,72]);
+    await ui('#line-settings .font-field button').first().click();
+    await ui('#font-search').fill('Meiryo');await ui('#font-apply').click();
+    assert.equal((await state()).line.titleFont,'Meiryo');
+    await field('font').fill('Noto Sans CJK JP');
+    await field('motion').selectOption('linear');await field('scale').selectOption('fit');
+    for(const key of ['grid','counter','area','values']){
+      await field(key).uncheck();assert.equal((await state()).line[key],false);
+      await field(key).check();assert.equal((await state()).line[key],true);
+    }
+    await field('color').fill('#ffbb00');await field('ink').fill('#fff5eb');
+    await change(field('weight'),'10');await change(field('start'),'1.2');await change(field('seconds'),'6');
+    const p=await state();
+    assert.equal(p.duration,7.7);assert.equal(p.line.motion,'linear');assert.equal(p.line.scale,'fit');
+    assert.equal(p.line.color,'#ffbb00');assert.equal(p.line.ink,'#fff5eb');assert.equal(p.line.weight,10);
+    await change(ui('[data-setting="duration"]'),'3.2');
+    assert.equal((await state()).line.seconds,2);
+    await ui('#output-preset').selectOption('portrait');
+    await ui('#background-mode').selectOption('transparent');
+    assert.equal((await state()).width,1080);
+    assert.equal(await ui('#preview').evaluate(el=>el.getContext('2d').getImageData(0,0,1,1).data[3]),0);
+    await page.setViewportSize({width:320,height:380});
+    await ui('#tab-media').click();
+    assert.equal(await ui('#tab-media').innerText(),'データ');
+    assert.ok(await ui('#line-data').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await ui('#line-bulk').click();
+    await ui('#line-text').fill(Array.from({length:24},(_,i)=>(i+1)+'日,'+(i*2-5)).join('\n'));
+    await ui('#line-apply').click();assert.ok(await ui('#line-add').isDisabled());
+    await ui('#line-play').click();
+    assert.ok(await ui('#pane-preview').isVisible());
+    await page.waitForFunction(()=>parseFloat(document.getElementById('current-time').textContent)>.1);
+    await ui('#play').click();await ui('#restart').click();
+    assert.equal(await ui('#current-time').textContent(),'0.00');
+    await ui('#tab-settings').click();
+    assert.ok(await ui('#line-settings').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    const edited=await state();
+    await ui('#save-to-group').click();await ui('#preset-name').fill('売上の変化');
+    await ui('#save-dialog [type=submit]').click();
+    await ui('[data-open-preset]').first().click();
+    assert.deepEqual((await state()).line,edited.line);
+    assert.equal((await state()).backgroundMode,'transparent');
+    assert.ok(await ui('#pane-preview').isVisible());
+    await page.setViewportSize({width:982,height:565});
+    await ui('#close-editor').click();await ui('#toggle-template-panel').click();
+    await ui('#template-pips').click();assert.ok(await ui('#pips-settings').isVisible());
+    assert.equal(await ui('#line-data').isVisible(),false);
+    await ui('#close-editor').click();await ui('#toggle-template-panel').click();await ui('#template-cards').click();
+    assert.equal(await ui('#tab-media').textContent(),'素材');assert.ok(await ui('#cards-list').isVisible());
+    assert.deepEqual(errors,[]);
+    console.log('Line chart: compact and wide editing, clipboard, history, playback, styling and saved presets passed.');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

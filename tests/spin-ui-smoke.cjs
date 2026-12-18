@@ -43,7 +43,7 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     const edit=async (id,value)=>{await ui('#spin-'+id).fill(String(value));await ui('#spin-'+id).blur();};
     await load();
     await ui('#empty-open-templates').click();
-    assert.equal(await ui('#channel-template-count').textContent(),'11');
+    assert.equal(await ui('#channel-template-count').textContent(),'12');
     await ui('#template-spin').click();await ui('#spin-add').waitFor();
     assert.equal(await ui('#editor-title').innerText(),'縦動画リング');
     await drop(ui('#preview'),[files[0]]);await loaded();

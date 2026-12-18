@@ -83,7 +83,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
+  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -330,7 +330,7 @@ function mediaInput(args,card,source,fps) {
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
+  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       '-an','-threads','2',...proRes4444,
@@ -648,7 +648,7 @@ async function render(project, options) {
   let assetDirectory;
   try {
     let assets;
-    if (project.mode==='pips' || project.mode==='gallery') {
+    if (project.mode==='pips' || project.mode==='line' || project.mode==='gallery') {
       const held=require('./held-frames');
       let plan, stream;
       if(project.mode==='gallery'){
@@ -658,9 +658,9 @@ async function render(project, options) {
         }
         stream=(signal,compact)=>frames(project,sources,options,signal,plan,compact);
       } else {
-        const pips=require('./pips-export');
-        plan=pips.framePlan(project);
-        stream=(signal,compact)=>pips.frames(project,options,signal,plan,compact);
+        const painter=project.mode==='line' ? require('./line-export') : require('./pips-export');
+        plan=painter.framePlan(project);
+        stream=(signal,compact)=>painter.frames(project,options,signal,plan,compact);
       }
       const compact=plan && !options.disableHeldFrames && held.worthwhile(project,
         project.mode==='gallery' ? plan.repeats : plan.timeline.length-plan.draw.length, plan.timeline.length);
