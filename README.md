@@ -1,16 +1,32 @@
-# NOLAB-kid v0.45.0
+# NOLAB-kid v0.45.1
 
-Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**折れ線グラフ**、縦動画リング、カード、分割など12種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
+Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リング**、折れ線グラフ、カード、分割など12種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.45.0.zip)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.45.1.zip)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.45.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.45.1.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.45.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.45.1** を確認できます。
+
+## 縦動画リングの背景を透過する
+
+**プラグイン → # 元素材 → 縦動画リング** を開くと、最初から **背景透過** がオンです。保存済みのリングは以前の設定を保ちます。
+
+1. プレビュー上部、**＋ 素材** の右にある **背景透過** にチェックを入れます。小さい画面では「プレビュー」タブを開きます。
+2. **書き出し** で透過情報を含むProRes 4444のMOVを作成します。市松模様は透明な範囲を示す目印で、書き出した動画には入りません。
+3. Premiereのタイムラインで背景映像を **V1** に置き、プロジェクトパネルに読み込まれたMOVを同じ時間の **V2** に重ねます。背景映像がないと透明な部分が黒く見えることがあります。
+
+![縦動画リングのプレビュー上部にある背景透過のチェック欄](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/spin-alpha-panel.png)
+
+[合成例を見る（MP4・6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　見本では、下の映像を市松模様から夕景に切り替えています。MP4は合成後の確認用です。
+
+- 回転中も最後に1本をピックアップした後も、枠と説明欄の周りが透けます。動画の中に元から映っている背景や説明欄の色は残ります。
+- チェックを外すと前の背景色に戻ります。色は **設定 → 背景 → 背景の色** で変更できます。「背景の種類」とチェック欄は連動します。
+- 以前に作った背景付きMOVを透過にするには、保存した演出を開き直して **背景透過** をオンにしてから、もう一度書き出してください。
 
 ## 折れ線グラフ
 
@@ -103,7 +119,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**折れ線グ
 | 向きや速さを変える | 「手前の向き」で左右を選びます。「回転速度」のボタンで速さを選び、「回転数」で微調整できます。 |
 | 並べ方を変える | 「手前に来る順番」から逆順・中央から・自由指定を選びます。空き枠は飛ばします。 |
 | 枠を大きく見せる | 「枚数・間隔・開始角度」で輪の枚数を減らすか、全体の大きさを上げます。枚数は素材の並びが一巡する単位で調整されます。 |
-| 背景の映像に重ねる | 「背景の種類」で「透明 · 映像に重ねる」を選びます。 |
+| 背景の映像に重ねる | プレビュー上部の「背景透過」をオンにします。「設定」の「背景の種類」でも切り替えられます。 |
 
 縦横比9対16の枠いっぱいに素材を表示するので、比率が違う場合は一部が切れます。短い動画は最後のフレームを保ちます。各動画の音声は含みません。出力は初期設定で1920×1080・60fpsのProRes 4444 MOVです。見本MP4は背景色を濃い紺（#0c1424）にして1280×720で書き出した確認用です。元の画像・動画は変更しません。
 
@@ -124,7 +140,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**折れ線グ
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.45.0 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.45.1 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 

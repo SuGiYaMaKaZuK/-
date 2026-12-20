@@ -637,7 +637,30 @@ body[data-mode=spin] #preview.dragging { cursor:grabbing }
 #pane-preview #spin-add { color:#e0e5ff; background:#454966; border-color:#666f9c; padding-inline:7px }
 #pane-preview #spin-add:hover { background:#565c83 }
 body[data-mode=spin] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff; outline-offset:-4px }
-@media (max-width:400px) { body[data-mode=spin] #canvas-size { display:none } }
+/* The transparency grid lives behind the preview canvas, never in the MOV. */
+body[data-mode=spin] #background-badge { display:none }
+body[data-mode=spin] #preview-wrap, #spin-thumbnail {
+  background:#343740 conic-gradient(#424650 25%,#343740 0 50%,#424650 0 75%,#343740 0) 0 0 / 20px 20px
+}
+#spin-thumbnail { background-size:12px 12px }
+#pane-preview .spin-transparency {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  margin:0; padding:3px 7px; min-height:28px; border-radius:6px;
+  background:#383a41; color:#ebedf5; font-size:11px; font-weight:600;
+  white-space:nowrap; cursor:pointer; user-select:none
+}
+#pane-preview .spin-transparency:hover { background:#454958 }
+#pane-preview .spin-transparency:focus-within { outline:2px solid #a5adff; outline-offset:1px }
+#pane-preview #spin-transparent {
+  flex:none; margin:0; width:15px; height:15px; min-height:0; padding:0;
+  accent-color:#6572ff; cursor:pointer
+}
+#spin-transparent:disabled + span { opacity:.5 }
+@media (max-width:450px), (min-width:881px) and (max-width:970px) {
+  body[data-mode=spin] #canvas-size { display:none }
+  body[data-mode=spin] #pane-preview .editor-history { gap:4px; padding-inline:5px }
+  body[data-mode=spin] #pane-preview .editor-history button { padding-inline:6px }
+}
 
 /* The optional ending stays one row until it is enabled. */
 #pane-settings #spin-pickup { min-width:0; padding:8px 10px }

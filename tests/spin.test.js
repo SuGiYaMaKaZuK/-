@@ -24,6 +24,21 @@ test('ring defaults, independent settings and pre-existing presets survive migra
     assert.equal(old.spin,undefined);
   }
 });
+test('new rings overlay footage while older solid colors and transparent presets survive reopening',()=>{
+  const fresh=lib.baseProject('spin');
+  assert.equal(fresh.backgroundMode,'transparent');
+  assert.deepEqual(graphics.background(fresh),[0,0,0,0]);
+  for(const backgroundMode of ['solid','transparent']){
+    const preset={...fresh,backgroundMode,backgroundColor:'#123abc'};
+    const saved=JSON.stringify(preset);
+    const reopened=model.upgrade(JSON.parse(saved));
+    assert.equal(JSON.stringify(reopened),saved);
+    assert.deepEqual(graphics.background(reopened),backgroundMode==='solid'?[18,58,188,255]:[0,0,0,0]);
+    assert.equal(reopened.backgroundColor,'#123abc');
+  }
+  assert.equal(model.createProject('gallery').backgroundMode,'solid');
+  assert.equal(model.createProject('line').backgroundMode,'solid');
+});
 test('new rings rotate at a constant rate around the middle of the frame with no vertical movement',()=>{
   const p=make();
   assert.equal(p.spin.motion,'fixed');assert.equal(p.spin.tilt,0);
@@ -214,6 +229,8 @@ test('preset sharing stores a repeated video once, restores ring settings and pr
   assert.equal(packed.files,1);
   await xfer.unpack(file,path.join(temp,'受取'),fn=>fn(target));
   const restored=target.presets[0].project;assert.deepEqual(restored.spin,project.spin);
+  assert.equal(restored.backgroundMode,'transparent');
+  assert.equal(restored.backgroundColor,project.backgroundColor);
   assert.equal(restored.cards[1].mediaOffset,1.5);
   assert.equal(restored.cards[0].mediaPath,restored.cards[1].mediaPath);
   assert.deepEqual(await fs.readFile(restored.cards[0].mediaPath),await fs.readFile(video));

@@ -71,6 +71,15 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     assert.deepEqual((await project()).spin.pickup,wanted);
     await ui('#pickup-preview').click();
     assert.ok(await ui('#preview').isVisible());assert.ok((await time())>5 && (await time())<7.5);
+    const stamp=await time(), before=await project();
+    const alpha=ui('#spin-transparent');
+    const cornerAlpha=()=>ui('#preview').evaluate(c=>c.getContext('2d').getImageData(0,0,1,1).data[3]);
+    assert.equal(await cornerAlpha(),0);
+    await alpha.uncheck();
+    assert.equal(await cornerAlpha(),255);assert.equal(await time(),stamp);
+    assert.deepEqual(await project(),{...before,backgroundMode:'solid'});
+    await alpha.check();assert.equal(await cornerAlpha(),0);
+    assert.equal(await time(),stamp);assert.deepEqual(await project(),before);
     const pixel=await page.evaluate(()=>{
       const canvas=document.getElementById('preview'),ctx=canvas.getContext('2d');
       const layout=CardSpin.pickup.layout({...CardPanel.getProject(),width:canvas.width,height:canvas.height});

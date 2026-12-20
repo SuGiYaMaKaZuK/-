@@ -21,7 +21,8 @@ function info(f) {
   ff('-display_rotation:v:0','90','-i',landscape,'-c','copy',rotated);
   assert.ok(info(rotated)[0].side_data_list.some(data=>data.rotation===90),'fixture needs a 90° display matrix');
   const p=model.createProject('spin');
-  Object.assign(p,{width:480,height:270,duration:2,fps:10,backgroundMode:'transparent'});
+  assert.equal(p.backgroundMode,'transparent');
+  Object.assign(p,{width:480,height:270,duration:2,fps:10});
   Object.assign(p.spin,{density:20,motion:'wave',tilt:19,turns:1});
   for(const [i,file] of [clip,image,clip,rotated].entries()) {
     Object.assign(p.cards[i],{mediaPath:file,mediaType:i===1?'image':'video',mediaOffset:i===2?.4:0});
@@ -52,6 +53,19 @@ function info(f) {
     } else {
       const channel=n===0?0:n%4===1?2:1;
       assert.ok(rgba[channel]>212 && rgba[(channel+1)%3]<40 && rgba[(channel+2)%3]<40,'source and video time '+n+' '+rgba);
+    }
+  }
+  // Re-import over a moving background. The original color must survive in
+  // both corners, even after the underlay changes from white to black.
+  const bg='color=c=white:s=480x270:d=2:r=10,drawbox=w=iw:h=ih:color=black:t=fill:enable=gte(t\\,1)';
+  const over=ff('-f','lavfi','-i',bg,'-i',out,'-filter_complex','[0:v][1:v]overlay=alpha=straight:format=rgb',
+    '-frames:v','20','-pix_fmt','rgb24','-f','rawvideo','-');
+  const stride=p.width*p.height*3;
+  assert.equal(over.length,20*stride);
+  for(let i=0;i<20;i++){
+    for(const off of [0,stride-3]) {
+      const rgb=over.subarray(i*stride+off,i*stride+off+3);
+      assert.ok(rgb.every(v=>i<10 ? v>247 : v<8),'visible underlay on frame '+i);
     }
   }
   const original=fs.readFileSync(out);

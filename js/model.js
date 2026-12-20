@@ -35,7 +35,8 @@
       project.backgroundMode='solid'; project.backgroundColor='#101827';
     }
     if (mode==='spin') {
-      cards.push(card(3)); project.backgroundMode='solid'; project.backgroundColor='#ac5f34';
+      // New rings overlay footage. A saved ring keeps its own mode and color.
+      cards.push(card(3)); project.backgroundMode='transparent'; project.backgroundColor='#ac5f34';
     }
     if (mode==='gallery') {
       project.backgroundMode='solid'; project.backgroundColor='#101112';

@@ -702,6 +702,14 @@
     },
     status:status
   });
+  function syncBackground(){
+    var solid=project.backgroundMode==='solid';
+    $('background-mode').value=solid?'solid':'transparent';
+    $('background-color-field').hidden=!solid;
+    $('background-badge').textContent=solid?'背景色あり':'透過';
+    $('spin-transparent').checked=!solid;
+    $('export-background-help').textContent=solid?'背景色を付けて、そのまま使える動画にします。':'背景が透明なので、映像の上に重ねられます。';
+  }
   function syncMode(){
     var mode=project.mode || 'cards';document.body.dataset.mode=mode;
     document.querySelectorAll('[data-mode-only]').forEach(function(el){el.hidden=el.dataset.modeOnly.split(' ').indexOf(mode)<0;});
@@ -717,7 +725,6 @@
 
     $('selected-label').textContent=isHighlight()?'強調する素材':(isSplit()?'選択中のパネル':'選択中のカード');
     document.querySelector('#advanced-settings summary').textContent=isSplit() || isHighlight() || isMystery() || isSingleItem() || isGallery() || isSpin()?'画面サイズ・フレームレート':'画面サイズ・カードの見た目';
-    $('export-background-help').textContent=project.backgroundMode==='solid'?'背景色を付けて、そのまま使える動画にします。':'背景が透明なので、映像の上に重ねられます。';
     $('preview-keyboard-help').textContent=isHighlight()?'ドラッグで画像と枠を移動 · 矢印1px／Shift＋矢印10px · Space再生（頂点編集時は選んだ頂点を移動）':(isSplit()?'クリックで面を選択 · 矢印で素材を1px移動／Shiftで10px · Space再生':'クリックで選択・ドラッグで配置 · 矢印1px／Shift＋矢印10px · Space再生');
     $('mode-note').textContent=isHighlight()?'画像の外周に、色と光を重ねる':(isSplit()?count+'つの素材が上からスライド':'枚数・場所・めくる順番を自由に');
     $('welcome-title').textContent=isHighlight()?'見せたい画像を、光る外周で囲む。':(isSplit()?count+'つの画面で、一度に見せる。':'上から登場。めくった先に、主役。');
@@ -726,7 +733,7 @@
     $('preview-title').textContent=isHighlight()?'画像の外周だけを強調':(isSplit()?order+'の順に登場':'配置とめくるタイミング');
 
     $('source-description').textContent=isHighlight()?'素材は1つ。別モードの設定も保持します。':(isSplit()?'各パネルに画像や動画を設定。':'選択して編集。↑ ↓ で順番を変更。');
-    $('background-mode').value=project.backgroundMode || 'transparent';$('background-color-field').hidden=project.backgroundMode!=='solid';$('background-badge').textContent=project.backgroundMode==='solid'?'背景色あり':'透過';
+    syncBackground();
     $('card-count').setAttribute('aria-label',isSpin()?'素材枠の数':'カード枚数');
     $('card-count-text').textContent=isSpin()?'枠数':'枚数';
     $('preview').setAttribute('aria-label',isSpin()?'縦動画リング。左右にドラッグして開始角度を調整':'カードをクリックして選択、ドラッグして配置を変更できます。');
@@ -1324,7 +1331,18 @@
     if (!activeCards().some(function(c){return c.id===selected;})) selected=project.cards[0].id;
     restartOnPlay=true; edited(null); synchronizeMedia(); syncSettings();
   });
-  $('background-mode').addEventListener('change',function(){if(renderBusy)return;project.backgroundMode=this.value;edited();syncSettings();});
+  function setBackground(mode){
+    if(renderBusy || project.backgroundMode===mode)return;
+    project.backgroundMode=mode;
+    edited(null);
+    // Keep playback, the current pickup frame, and decoded media intact.
+    if(isSpin()){syncBackground();draw();}
+    else syncSettings();
+  }
+  $('spin-transparent').addEventListener('change',function(){
+    if(isSpin())setBackground(this.checked?'transparent':'solid');
+  });
+  $('background-mode').addEventListener('change',function(){setBackground(this.value);});
   document.querySelectorAll('[data-mode-value]').forEach(function(button){button.addEventListener('keydown',function(event){
     if(renderBusy)return;var modes=Array.from(document.querySelectorAll('[data-mode-value]')),index=modes.indexOf(button),next;
     if(event.key==='ArrowRight')next=(index+1)%modes.length;
