@@ -333,7 +333,13 @@ function buildArgs(project, outputPath, sources, assets) {
   if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
-      '-an','-threads','2',...proRes4444,
+      // A tagged Rec.709 matrix and the corresponding RGB conversion must
+      // travel together, including through the packet-copy hold optimization.
+      '-an',...(project.mode==='spin'?[
+        '-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
+        '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
+        '-alpha_bits','16'
+      ]:[]),'-threads','2',...proRes4444,
       '-vendor','apl0','-progress','pipe:1','-nostats',outputPath];
   }
   if (model.splitCount(project)) return buildSplitArgs(project, outputPath, sources, assets);

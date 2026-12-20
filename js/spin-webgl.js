@@ -20,31 +20,78 @@
     '  gl_Position=vec4((2.0*q.xy/size-q.zz)*vec2(1.,flip),0.,q.z);',
     '}'
   ].join('\n');
-  const fragment=[
-    '#version 300 es',
-    'precision highp float;',
-    'in vec2 local;',
-    'uniform sampler2D image;',
-    'uniform vec4 crop;',
-    'uniform float shade;',
-    'uniform float opacity;',
-    'out vec4 pixel;',
-    'void main(){',
-    '  vec2 d=(abs(local)-1.0)*vec2(1.,16./9.)+.09;',
-    '  float edge=length(max(d,0.))+min(max(d.x,d.y),0.);',
-    '  float aa=max(1.e-6,fwidth(edge));',
-    '  float a=clamp((.09-edge)/aa+.5,0.,1.);',
-    '  float rim=.4*clamp((edge-.078)/aa+.5,0.,1.);',
-    '  vec2 uv=crop.xy+(.5+.5*local)*crop.zw;',
-    '  vec4 pic=texture(image,uv);',
-    '  if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) pic.a=0.;',
-    '  vec3 col=mix(vec3(17.,20.,30.)/255.,pic.rgb,pic.a)*shade;',
-    '  vec2 sd=(abs(local-vec2(0.,.055))-1.)*vec2(1.,16./9.)+.09;',
-    '  float soft=length(max(sd,0.))+min(max(sd.x,sd.y),0.)-.09;',
-    '  float shadow=(1.-a)*.33*(1.-smoothstep(-.09,.17,soft));',
-    '  pixel=opacity*vec4(mix(col,vec3(1.),rim)*a+vec3(.047,.023,.043)*shadow,a+shadow);',
-    '}'
-  ].join('\n');
+  // The narrow dimension of an oblique panel can cover many texels while
+  // the other is still close to 1:1. Isotropic mip selection erases the
+  // latter's fine lines. Filter along the long axis at the shorter axis's LOD.
+  const fragment=`#version 300 es
+    precision highp float;
+    in vec2 local;
+    uniform highp sampler2D image;
+    uniform vec4 crop;
+    uniform float shade;
+    uniform float opacity;
+    out vec4 pixel;
+
+    // Reconstruct magnified pixels with the five central Catmull-Rom taps.
+    // Pair the two positive weights using the GPU's linear sampler.
+    vec4 enlarge(vec2 uv,vec2 size) {
+      vec2 p=uv*size-.5, f=fract(p), g=1.-f;
+      vec2 left=-.5*f*g*g, right=-.5*g*f*f;
+      vec2 mid=1.-left-right;
+      vec2 base=floor(p)+.5;
+      vec2 center=(base+(f*f*(3.-2.*f)-left)/mid)/size;
+      vec2 a=(base-1.)/size, b=(base+2.)/size;
+      vec4 value=textureLod(image,center,0.)*(mid.x*mid.y)
+        +textureLod(image,vec2(a.x,center.y),0.)*(left.x*mid.y)
+        +textureLod(image,vec2(b.x,center.y),0.)*(right.x*mid.y)
+        +textureLod(image,vec2(center.x,a.y),0.)*(mid.x*left.y)
+        +textureLod(image,vec2(center.x,b.y),0.)*(mid.x*right.y);
+      return value/(1.-(left.x+right.x)*(left.y+right.y));
+    }
+    vec4 samplePanel(vec2 uv) {
+      vec2 size=vec2(textureSize(image,0));
+      vec2 dx=dFdx(uv),dy=dFdy(uv);
+      vec2 x=dx*size,y=dy*size;
+      float xx=dot(x,x), yy=dot(y,y);
+      float major=sqrt(max(xx,yy));
+      if (major<1.) {
+        return mix(enlarge(uv,size),textureLod(image,uv,0.),smoothstep(.80,1.,major));
+      }
+      float minor=abs(x.x*y.y-x.y*y.x)/major;
+      float lod=max(0.,log2(max(minor/1.55,major/9.6)));
+      float scale=exp2(-lod),span=major*scale;
+      if (span<=2.) {
+        // Near a square footprint, filter both axes continuously. Picking
+        // only the longest one would shimmer as their lengths cross over.
+        vec2 a=dx*(.25*smoothstep(1.,1.4,sqrt(xx)*scale));
+        vec2 b=dy*(.25*smoothstep(1.,1.4,sqrt(yy)*scale));
+        return .25*(textureLod(image,uv-a-b,lod)+textureLod(image,uv+a-b,lod)
+                   +textureLod(image,uv-a+b,lod)+textureLod(image,uv+a+b,lod));
+      }
+      vec2 axis=xx>yy?dx:dy;
+      float n=min(8.,2.*ceil(span*.5));
+      vec4 sum=vec4(0.);
+      for (int i=0;i<8;i++) {
+        if (float(i)>=n) break;
+        sum+=textureLod(image,uv+((float(i)+.5)/n-.5)*axis,lod);
+      }
+      return sum/n;
+    }
+    void main(){
+      vec2 d=(abs(local)-1.0)*vec2(1.,16./9.)+.09;
+      float edge=length(max(d,0.))+min(max(d.x,d.y),0.);
+      float aa=max(1.e-6,fwidth(edge));
+      float a=clamp((.09-edge)/aa+.5,0.,1.);
+      float rim=.4*clamp((edge-.078)/aa+.5,0.,1.);
+      vec2 uv=crop.xy+(.5+.5*local)*crop.zw;
+      vec4 pic=samplePanel(uv);
+      if(any(lessThan(uv,vec2(0.))) || any(greaterThan(uv,vec2(1.)))) pic=vec4(0.);
+      vec3 col=clamp(vec3(17.,20.,30.)/255.*(1.-pic.a)+pic.rgb,0.,1.)*shade;
+      vec2 sd=(abs(local-vec2(0.,.055))-1.)*vec2(1.,16./9.)+.09;
+      float soft=length(max(sd,0.))+min(max(sd.x,sd.y),0.)-.09;
+      float shadow=(1.-a)*.33*(1.-smoothstep(-.09,.17,soft));
+      pixel=opacity*vec4(mix(col,vec3(1.),rim)*a+vec3(.047,.023,.043)*shadow,a+shadow);
+    }`;
   function create(createCanvas) {
     const canvas=createCanvas(1,1);
     const gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false});
@@ -62,6 +109,9 @@
     gl.useProgram(program);
     const uniforms={};
     for(const name of ['matrix','size','flip','crop','shade','opacity']) uniforms[name]=gl.getUniformLocation(program,name);
+    // Filter associated colors so hidden RGB of fully transparent texels
+    // cannot bleed onto the panel. Readback is converted to straight alpha.
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
     function upload(slot,input) {
@@ -90,6 +140,7 @@
     function render(w,h,color,panels,images,ctx) {
       if (gl.isContextLost()) throw new Error('GPU context lost');
       if (canvas.width!==w || canvas.height!==h) {canvas.width=w;canvas.height=h;}
+      if (gl.drawingBufferWidth!==w || gl.drawingBufferHeight!==h) throw new Error('GPU frame exceeds drawing buffer');
       gl.viewport(0,0,w,h);
       gl.clearColor(...color.map(x=>x/255));gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(uniforms.size,w,h);gl.uniform1f(uniforms.flip,ctx?-1:1);

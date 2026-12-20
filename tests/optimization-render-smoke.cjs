@@ -27,6 +27,7 @@ const file=name=>path.join(dir,name);
       const info=JSON.parse(execFileSync('ffprobe',['-loglevel','error','-show_streams','-of','json',opts.outputPath])).streams;
       assert.equal(info.length,1);const [v]=info;
       assert.equal(v.codec_name,'prores');assert.match(v.pix_fmt,/^yuva444p/);
+      if(p.mode==='spin')assert.deepEqual([v.color_space,v.color_transfer,v.color_primaries],['bt709','bt709','bt709']);
       assert.equal(+v.nb_frames,Math.ceil(p.duration*p.fps-1e-8));
       refs.push(ff('-threads','2','-i',opts.outputPath,'-f','framemd5','-').split('\n').filter(line=>line&&!line.startsWith('#')));
     }

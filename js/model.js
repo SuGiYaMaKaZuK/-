@@ -476,7 +476,7 @@
     function range(obj, key, min, max, label, integer) {
       if (typeof obj[key] !== 'number' || !Number.isFinite(obj[key]) || obj[key] < min || obj[key] > max || (integer && !Number.isInteger(obj[key]))) errors.push(label + 'は' + min + '〜' + max + (integer ? 'の整数' : '') + 'で指定してください。');
     }
-    range(p,'width',64,3840,'映像の幅',true); range(p,'height',64,2160,'映像の高さ',true);
+    range(p,'width',64,3840,'映像の幅',true); range(p,'height',64,p.mode==='spin' && p.width<=2160?3840:2160,'映像の高さ',true);
     if (p.width % 2 || p.height % 2) errors.push('映像の幅・高さは偶数にしてください。');
     range(p,'fps',1,120,'フレームレート',true); range(p,'duration',0.5,120,'演出の長さ');
     range(p,'cardWidth',16,3840,'カードの幅',true); range(p,'cardHeight',16,2160,'カードの高さ',true);

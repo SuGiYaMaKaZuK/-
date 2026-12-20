@@ -66,7 +66,25 @@ async function pickFixture(page,index=0){await page.locator('[data-media]').nth(
  const beforeLayer=await project(page);await page.locator('#add-layer').click();assert.equal((await project(page)).highlight.layers.length,beforeLayer.highlight.layers.length+1);await page.locator('#undo-edit').click();assert.deepEqual(await project(page),beforeLayer);await page.locator('#redo-edit').click();
  await page.locator('#highlight-shape').selectOption('polygon');await page.locator('#edit-polygon').click();await page.locator('#preview').focus();const poly=await project(page);await page.keyboard.press('ArrowRight');assert.ok((await project(page)).highlight.points[0].x>poly.highlight.points[0].x);await page.keyboard.press('Control+z');assert.deepEqual(await project(page),poly);
  // Saving does not erase undo; undoing to the saved baseline updates the visible save state.
- await save(page,'戻せる保存','main');await openPreset(page,'戻せる保存');assert.equal(await page.locator('#undo-edit').isDisabled(),true);await fill(page,'#media-scale',145);await page.locator('#save-to-group').click();assert.equal(await page.locator('#editor-dirty').textContent(),'保存済み');await fill(page,'#media-scale',170);await page.locator('#undo-edit').click();assert.equal((await project(page)).cards[0].mediaScale,145);assert.equal(await page.locator('#editor-dirty').textContent(),'保存済み');await page.locator('#undo-edit').click();assert.equal((await project(page)).cards[0].mediaScale,100);assert.equal(await page.locator('#editor-dirty').textContent(),'未保存の変更');assert.equal((await library(page)).presets[0].project.cards[0].mediaScale,145);await closeEditor(page);
+ // Library status is painted on the next animation frame after an undo.
+ await save(page,'戻せる保存','main');
+ await openPreset(page,'戻せる保存');
+ assert.equal(await page.locator('#undo-edit').isDisabled(),true);
+ await fill(page,'#media-scale',145);
+ await page.locator('#save-to-group').click();
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+ assert.equal(await page.locator('#editor-dirty').textContent(),'保存済み');
+ await fill(page,'#media-scale',170);
+ await page.locator('#undo-edit').click();
+ assert.equal((await project(page)).cards[0].mediaScale,145);
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+ assert.equal(await page.locator('#editor-dirty').textContent(),'保存済み');
+ await page.locator('#undo-edit').click();
+ assert.equal((await project(page)).cards[0].mediaScale,100);
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+ assert.equal(await page.locator('#editor-dirty').textContent(),'未保存の変更');
+ assert.equal((await library(page)).presets[0].project.cards[0].mediaScale,145);
+ await closeEditor(page);
  // SABU explicitly offers keep/discard/save when closing a changed draft.
  const image='data:image/png;base64,'+fixturePNG().toString('base64');await page.evaluate(image=>{CardBridge.hasHost=true;CardBridge.mediaURL=()=>image;CardBridge.pickMedia=async()=>({path:'C:/素材/配置.png',type:'image',name:'配置.png',url:image});},image);
  await openAssets(page);await page.locator('#add-sabu').click();await page.locator('#choose-sabu-media').click();await page.waitForFunction(()=>!document.getElementById('save-sabu').disabled);await page.locator('#sabu-name').fill('配置の保存');await fill(page,'#sabu-scale',145);await fill(page,'#sabu-x',20);await page.locator('#save-sabu').click();await page.waitForFunction(()=>!document.getElementById('sabu-dialog').open);

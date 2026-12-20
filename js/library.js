@@ -79,7 +79,7 @@
   function validatePlacement(p){
     if(!p || typeof p.mediaPath!=='string' || !p.mediaPath.trim() || p.mediaPath.length>32768 || /^blob:/i.test(p.mediaPath))throw new Error('保存できる素材の場所を確認できません。Premiere内で素材を選び直してください。');
     if(p.mediaType!=='image' && p.mediaType!=='video')throw new Error('画像または動画を選んでください。');
-    if(!Number.isFinite(p.referenceWidth) || p.referenceWidth<64 || p.referenceWidth>3840 || !Number.isFinite(p.referenceHeight) || p.referenceHeight<64 || p.referenceHeight>2160)throw new Error('配置の基準サイズを確認してください。');
+    if(!Number.isFinite(p.referenceWidth) || p.referenceWidth<64 || p.referenceWidth>3840 || !Number.isFinite(p.referenceHeight) || p.referenceHeight<64 || p.referenceHeight>(p.referenceWidth<=2160?3840:2160))throw new Error('配置の基準サイズを確認してください。');
     if(!Number.isFinite(p.mediaScale) || p.mediaScale<10 || p.mediaScale>400 || !Number.isFinite(p.mediaX) || Math.abs(p.mediaX)>p.referenceWidth*2 || !Number.isFinite(p.mediaY) || Math.abs(p.mediaY)>p.referenceHeight*2)throw new Error('大きさとX/Yの数値を確認してください。');
     if(!Number.isFinite(p.frameWidth) || p.frameWidth<16 || p.frameWidth>7680 || !Number.isFinite(p.frameHeight) || p.frameHeight<16 || p.frameHeight>7680)throw new Error('プレビューのサイズを確認してください。');return p;
   }

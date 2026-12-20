@@ -59,6 +59,14 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     await ui('#undo-edit').click();assert.ok(await alpha.isChecked());assert.equal((await corner())[3],0);
     await ui('#redo-edit').click();assert.equal(await alpha.isChecked(),false);
     await ui('#tab-settings').click();
+    const size=ui('#output-preset');
+    assert.equal(await size.inputValue(),'landscape');
+    await size.selectOption('portrait4k');
+    assert.ok(await ui('.output-options').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.deepEqual([(await project()).width,(await project()).height],[2160,3840]);
+    assert.equal(await ui('[data-setting=height]').getAttribute('max'),'3840');
+    assert.equal(await ui('[data-setting=width]').getAttribute('max'),'2160');
+    await size.selectOption('landscape');
     await ui('[data-setting=backgroundColor]').fill('#214a8c');
     assert.equal((await project()).backgroundColor,'#214a8c');
     await ui('#tab-preview').click();await alpha.check();assert.equal((await corner())[3],0);
@@ -133,7 +141,7 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
         pixels:new Uint8Array([255,0,0,255,0,255,0,255,0,0,255,255,255,255,0,255])}];
       const factory=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
       const gpu=!!factory(2,2).getContext('webgl2');
-      const pixels=[];
+      const pixels=[],quality=[];
       for(const software of [true,false]){
         const renderer=CardSpinRender.create(factory,{software});
         const out=renderer.frame(p,0,input),ctx=factory(p.width,p.height).getContext('2d');
@@ -143,13 +151,35 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
           const q=CardSpin.projectPoint(near,u,v),idx=4*(Math.floor(q.x)+p.width*Math.floor(q.y));
           for(const raw of [out,visible])pixels.push(Array.from(raw.slice(idx,idx+4)));
         }
+        const width=100,height=178,pattern=new Uint8Array(width*height*4);
+        for(let y=0,k=0;y<height;y++)for(let x=0;x<width;x++,k+=4) {
+          pattern[k]=x%2?230:26;pattern[k+1]=128+102*Math.sin((y+.5)*Math.PI/4);pattern[k+3]=255;
+        }
+        const crop=input[1].crop;
+        const reduced=renderer.frame(p,0,[null,{pixels:pattern,width,height,crop}]);
+        const side=CardSpin.scene(p,0).find(b=>b.front && b.matrix[2]/b.matrix[8]>p.width/2 &&
+          Math.abs(b.depth-Math.cos(54*Math.PI/180))<1e-6);
+        const center=CardSpin.projectPoint(side,0,0);
+        let alias=0,detail=0,count=0;
+        for(let y=92;y<132;y++)for(let x=Math.round(center.x)-3;x<Math.round(center.x)+4;x++) {
+          const i=4*(y*p.width+x);
+          alias+=(reduced[i]/side.shade-128)**2;
+          detail+=(reduced[i+1]/side.shade-128)**2;
+          count++;
+        }
+        const sample=v=>renderer.frame(p,0,[null,{width:2,height:1,crop,
+          pixels:new Uint8Array([230,0,0,255,0,v,v,0])}]);
+        const a=sample(0),b=sample(255);
+        quality.push({software,alias:Math.sqrt(alias/count),detail:Math.sqrt(detail/count),
+          clean:a.every((value,i)=>value===b[i])});
         renderer.dispose();
       }
-      return {gpu,pixels,fallbacks:window.spinErrors};
+      return {gpu,pixels,quality,fallbacks:window.spinErrors};
     });
     for(const [i,pix] of checks.pixels.entries()) {
       assert.ok(pix[Math.floor(i/2)%3]>240 && pix[3]===255,'orientation at pixel '+i+': '+pix);
     }
+    for (const q of checks.quality) assert.ok(q.alias<20 && q.detail>48 && q.clean,JSON.stringify(q));
     if(checks.gpu){assert.deepEqual(gpuErrors,[]);assert.deepEqual(checks.fallbacks,[]);}
     await page.keyboard.press('Control+s');await ui('#preset-name').fill('縦動画を回転');await ui('#save-preset').click();
     await ui('#open-share').click();assert.ok(await ui('#share-format option[value=legacy]').isDisabled());
@@ -162,6 +192,16 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     assert.equal((await project()).backgroundColor,'#214a8c');
     assert.ok(await alpha.isChecked());
     await page.setViewportSize({width:1150,height:735});
+    await ui('#media-x').fill('12');await ui('#media-x').blur();
+    const previous=await project();
+    await size.selectOption('landscape4k');
+    const ultra=await project();
+    assert.equal(ultra.width,3840);assert.equal(ultra.height,2160);
+    assert.equal(ultra.fps,previous.fps);assert.deepEqual(ultra.spin,previous.spin);
+    assert.ok(ultra.cards.some(c=>c.mediaX===24));
+    await ui('#undo-edit').click();await loaded();assert.deepEqual(await project(),previous);
+    await ui('#redo-edit').click();await loaded();assert.deepEqual(await project(),ultra);
+    await size.selectOption('landscape');assert.deepEqual(await project(),previous);
     await ui('#spin-level').click();
     assert.deepEqual((await project()).spin,{...wanted,tilt:0,motion:'fixed'});
     await ui('#undo-edit').click();await loaded();assert.deepEqual((await project()).spin,wanted);
@@ -170,6 +210,17 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
     await drop(ui('#preview'),files);await ui('#batch-review').waitFor();await ui('#batch-apply').click();await loaded();
     assert.equal((await project()).cards.length,5);
     assert.match(await ui('#spin-summary').textContent(),/5点 × 4セット/);
+    await size.selectOption('portrait4k');
+    await page.keyboard.press('Control+s');await ui('#close-editor').click();
+    await ui('#open-share').click();
+    assert.match(await ui('#share-format-hint').innerText(),/0\.46/);await ui('#share-close').click();
+    await load();await ui('[data-open-preset]').first().click();await loaded();
+    assert.equal(await size.inputValue(),'portrait4k');
+    assert.deepEqual([(await project()).width,(await project()).height],[2160,3840]);
+    assert.equal((await project()).backgroundMode,'transparent');
+    await page.evaluate(()=>CardPanel.setProject(CardModel.createProject('line')));
+    assert.equal(await size.locator('option[data-mode-only]:not([hidden])').count(),0);
+    assert.equal(await ui('[data-setting=height]').getAttribute('max'),'2160');
     assert.deepEqual(errors,[]);
     console.log('Spin UI, direct video drop, multi-placement, GPU availability '+checks.gpu+', orientation, compact controls, undo, presets and share format passed.');
   }finally{await browser.close();await fs.rm(dir,{recursive:true,force:true});}

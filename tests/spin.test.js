@@ -179,6 +179,77 @@ test('cover crop, zoom and X/Y map to the same pixels in preview and the bounded
   card.mediaX=3000;
   assert.equal(viewport(base,card,{width:1080,height:1920}),null);
 });
+test('UHD ring presets preserve the face crop, timing, alpha and saved placement in either orientation',()=>{
+  const p=make(),slot=p.cards[0];
+  fill(slot,0);
+  Object.assign(slot,{mediaX:-16,mediaY:27,mediaScale:156,mediaOffset:3.1});
+  spin.pickup.toggle(p,true,0);p.spin.pickup.description='そのまま拡大';
+  const original=spin.crop(spin.layout(p),slot,2160,3840);
+  const timing=JSON.stringify([p.fps,p.duration,p.spin]);
+  for (const [width,height] of [[3840,2160],[1080,1920],[2160,3840],[1920,1080]]) {
+    spin.resize(p,width,height);
+    assert.deepEqual(model.validate(p),[]);
+    const crop=spin.crop(spin.layout(p),slot,2160,3840);
+    for(const key in crop)close(crop[key],original[key]);
+    assert.equal(p.backgroundMode,'transparent');
+    assert.equal(JSON.stringify([p.fps,p.duration,p.spin]),timing);
+    assert.equal(slot.mediaOffset,3.1);
+    const placement=lib.placementFrom(p,slot.id);
+    assert.deepEqual([placement.referenceWidth,placement.referenceHeight],[width,height]);
+    const saved=lib.savePreset(lib.create(),{groupId:'main',name:'4K',project:p}).project;
+    assert.deepEqual([saved.width,saved.height],[width,height]);
+    assert.equal(saved.cards[0].mediaScale,156);
+  }
+  close(slot.mediaX,-16);close(slot.mediaY,27);
+  for(const [width,height] of [[2162,3840],[3840,2162],[2160,3842],[2160,3839]]) {
+    assert.ok(model.validate({...p,width,height}).length);
+  }
+  assert.ok(model.validate({...model.createProject('line'),width:2160,height:3840}).length);
+});
+test('angling a plane averages fine vertical stripes but keeps horizontal detail',()=>{
+  const p=make();p.cards.forEach(fill);
+  Object.assign(p,{width:480,height:270});
+  const width=120,height=213,pixels=Buffer.alloc(width*height*4);
+  for(let y=0,k=0;y<height;y++)for(let x=0;x<width;x++,k+=4){
+    pixels[k]=x%2?234:22;pixels[k+1]=128+105*Math.sin((y+.5)*Math.PI/4);pixels[k+3]=255;
+  }
+  const tex={width,height,pixels,crop:{x:0,y:0,width:1,height:1}};
+  const renderer=graphics.create(null,{software:true});
+  const input=p.cards.map(()=>tex);
+  for (const tilt of [0,14]) {
+    p.spin.tilt=tilt;
+    let alias=0,detail=0,count=0;
+    for(const angle of [-2,-1,0,1,2]) {
+      p.spin.angle=angle;
+      const data=renderer.frame(p,0,input),side=spin.scene(p,0).find(b=>b.front && b.matrix[2]/b.matrix[8]>p.width/2 &&
+        Math.abs(b.depth-Math.cos((54+angle)*Math.PI/180)*Math.cos(tilt*Math.PI/180))<1e-6);
+      const q=spin.projectPoint(side,0,0);
+      for(let y=Math.floor(q.y)-10;y<q.y+10;y++)for(let x=Math.floor(q.x)-6;x<q.x+6;x++){
+        const {u,v}=spin.localPoint(side,x+.5,y+.5);
+        if(Math.abs(u)>.76 || Math.abs(v)>.65)continue;
+        const i=4*(y*p.width+x);
+        alias+=(data[i]/side.shade-128)**2;
+        detail+=(data[i+1]/side.shade-128)**2;
+        count++;
+      }
+    }
+    assert.ok(count>200);
+    assert.ok(Math.sqrt(alias/count)<24,'aliasing at tilt '+tilt+': '+Math.sqrt(alias/count));
+    assert.ok(Math.sqrt(detail/count)>48,'detail at tilt '+tilt+': '+Math.sqrt(detail/count));
+  }
+  renderer.dispose();
+});
+test('zero-alpha RGB cannot tint a translucent edge, including while enlarging a pickup',()=>{
+  const p=make();p.cards.forEach(fill);Object.assign(p,{width:320,height:180});
+  spin.pickup.toggle(p,true,0);
+  const renderer=graphics.create(null,{software:true});
+  const sample=value=>p.cards.map(()=>({width:2,height:1,crop:{x:0,y:0,width:1,height:1},
+    pixels:new Uint8Array([235,10,5,255,0,value,value,0])}));
+  for(const time of [0,.13,p.duration]) {
+    assert.deepEqual(renderer.frame(p,time,sample(255)),renderer.frame(p,time,sample(0)));
+  }
+  renderer.dispose();
+});
 test('batch expansion and custom order preserve short durations, source in-points and slot crop',()=>{
   const p=make();p.duration=.5;model.applyMotionOrder(p,[2,0,3,1]);
   p.cards[0].mediaOffset=7;p.cards[1].mediaScale=114;
@@ -234,4 +305,16 @@ test('preset sharing stores a repeated video once, restores ring settings and pr
   assert.equal(restored.cards[1].mediaOffset,1.5);
   assert.equal(restored.cards[0].mediaPath,restored.cards[1].mediaPath);
   assert.deepEqual(await fs.readFile(restored.cards[0].mediaPath),await fs.readFile(video));
+  spin.resize(preset.project,2160,3840);
+  const vertical=path.join(temp,'縦4K.nolab'),destination=lib.create();
+  await assert.rejects(xfer.pack(state,'all',vertical,{legacy:true}),/v0\.46/);
+  await xfer.pack(state,'preset:'+preset.id,vertical);
+  await xfer.unpack(vertical,path.join(temp,'受取4K'),fn=>fn(destination));
+  const ring=destination.presets[0].project;
+  assert.deepEqual([ring.width,ring.height],[2160,3840]);
+  assert.deepEqual(ring.spin,project.spin);
+  const assetsOnly=lib.create();
+  const asset=lib.placementFrom(preset.project,preset.project.cards[0].id);
+  lib.savePlacement(assetsOnly,{...asset,name:'縦4Kの配置'});
+  await assert.rejects(xfer.pack(assetsOnly,'all',path.join(temp,'旧版.nolab'),{legacy:true}),/v0\.46/);
 });

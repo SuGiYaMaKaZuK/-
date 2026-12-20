@@ -669,7 +669,12 @@
   function syncMediaControls(except){
     var c=cardByID(selected);if(!c)return;
     $('media-x').min=-2*project.width;$('media-x').max=2*project.width;$('media-y').min=-2*project.height;$('media-y').max=2*project.height;
-    document.querySelectorAll('[data-media-adjust]').forEach(function(input){if(input!==except)input.value=c[input.dataset.mediaAdjust];});
+    document.querySelectorAll('[data-media-adjust]').forEach(function(input){
+      if(input===except)return;
+      var key=input.dataset.mediaAdjust,value=c[key];
+      // Keep subpixel crop precision in the project, not in the narrow field.
+      input.value=isSpin() && (key==='mediaX' || key==='mediaY')?Math.round(value*100)/100:value;
+    });
   }
   function adjustMedia(e){
     if(renderBusy)return;var input=e.target;if(!input.dataset.mediaAdjust)return;
@@ -930,10 +935,21 @@
   });
   function syncSettings(){
     syncMode();syncOrder();document.querySelectorAll('[data-setting]').forEach(function(input){var value=project[input.dataset.setting];if(input.dataset.setting==='fps' && !Array.from(input.options).some(function(o){return Number(o.value)===value;})){var option=document.createElement('option');option.value=value;option.textContent=value+' fps';input.appendChild(option);}input.value=value;});
-    $('output-preset').value=project.width===1920 && project.height===1080?'landscape':(project.width===1080 && project.height===1920?'portrait':'custom');$('scrub').max=project.duration;currentTime=Math.min(currentTime,project.duration);$('scrub').value=currentTime;$('total-time').textContent=Number(project.duration).toFixed(2);$('canvas-size').textContent=project.width+' × '+project.height;if(!isSpin()){canvas.width=Math.min(1600,project.width);canvas.height=Math.round(canvas.width*project.height/project.width);}
+    var sizes=$('output-preset');
+    var match=Array.from(sizes.options).find(function(o){
+      return !o.hidden && +o.dataset.w===project.width && +o.dataset.h===project.height;
+    });
+    sizes.value=match?match.value:'custom';
+    document.querySelector('[data-setting="width"]').max=isSpin() && project.height>2160?2160:3840;
+    document.querySelector('[data-setting="height"]').max=isSpin() && project.width<=2160?3840:2160;
+    $('scrub').max=project.duration;currentTime=Math.min(currentTime,project.duration);$('scrub').value=currentTime;$('total-time').textContent=Number(project.duration).toFixed(2);$('canvas-size').textContent=project.width+' × '+project.height;if(!isSpin()){canvas.width=Math.min(1600,project.width);canvas.height=Math.round(canvas.width*project.height/project.width);}
     renderCards();renderEditor();fitPreview(true);draw();
   }
-  document.querySelectorAll('[data-setting]').forEach(function(input){input.addEventListener('change',function(){if(renderBusy)return;var key=input.dataset.setting;if(input.type==='color')project[key]=input.value;else{var value=number(input.value,project[key]);if(input.hasAttribute('min'))value=Math.max(Number(input.min),value);if(input.hasAttribute('max'))value=Math.min(Number(input.max),value);if(['width','height','fps','cardWidth','cardHeight'].indexOf(key)>=0)value=Math.round(value);if(key==='width' || key==='height')value=Math.round(value/2)*2;project[key]=value;
+  document.querySelectorAll('[data-setting]').forEach(function(input){input.addEventListener('change',function(){if(renderBusy)return;var key=input.dataset.setting;if(input.type==='color')project[key]=input.value;else{var value=number(input.value,project[key]);if(input.hasAttribute('min'))value=Math.max(Number(input.min),value);if(input.hasAttribute('max'))value=Math.min(Number(input.max),value);if(['width','height','fps','cardWidth','cardHeight'].indexOf(key)>=0)value=Math.round(value);if(key==='width' || key==='height'){
+      value=Math.round(value/2)*2;
+      if(isSpin())CardSpin.resize(project,key==='width'?value:project.width,key==='height'?value:project.height);
+      else project[key]=value;
+    }else project[key]=value;
     if (project.mode==='line' && key==='duration') {
       CardLineChart.setTiming(project,key,value);
       currentTime=project.duration;
@@ -948,7 +964,28 @@
       if (value<minLength) status('5枚の設定時刻に合わせて、演出の長さを'+minLength+'秒にしました。');
     }
     }edited();if(key==='dropDuration' || key==='flipDuration')extendDuration();syncSettings();});});
-  $('output-preset').addEventListener('change',function(){if(renderBusy)return;if(this.value==='custom'){$('advanced-settings').open=true;return;}var oldW=project.width,oldH=project.height;project.width=this.value==='portrait'?1080:1920;project.height=this.value==='portrait'?1920:1080;if(project.highlight){project.highlight.x=Math.round(project.highlight.x/oldW*project.width);project.highlight.y=Math.round(project.highlight.y/oldH*project.height);}project.cards.forEach(function(c){c.x=Math.round(c.x/oldW*project.width);c.y=Math.round(c.y/oldH*project.height);});edited();syncSettings();status(project.mode==='line'?'動画の向きを変更しました。':'動画の向きを変更しました。カードの位置を確認してください。');});
+  $('output-preset').addEventListener('change',function(){
+    if(renderBusy)return;
+    if(this.value==='custom'){$('advanced-settings').open=true;return;}
+    var option=this.selectedOptions[0];
+    if(!option || option.hidden)return;
+    var w=+option.dataset.w,h=+option.dataset.h;
+    if(isSpin()){
+      CardSpin.resize(project,w,h);
+      edited(null);syncSettings();
+      status(w+' × '+h+(Math.max(w,h)===3840?' · 4Kは書き出し時間と容量が増えます。':' に変更しました。'));
+      return;
+    }
+    var oldW=project.width,oldH=project.height;
+    project.width=w;project.height=h;
+    if(project.highlight){
+      project.highlight.x=Math.round(project.highlight.x/oldW*w);
+      project.highlight.y=Math.round(project.highlight.y/oldH*h);
+    }
+    project.cards.forEach(function(c){c.x=Math.round(c.x/oldW*w);c.y=Math.round(c.y/oldH*h);});
+    edited();syncSettings();
+    status(project.mode==='line'?'動画の向きを変更しました。':'動画の向きを変更しました。カードの位置を確認してください。');
+  });
   document.querySelectorAll('[data-layout]').forEach(function(button){button.addEventListener('click',function(){if(renderBusy)return;try{project=Model.arrange(project,button.dataset.layout,selected) || project;}catch(e){reportError(e,'この画面サイズには並べられません。画面かカードのサイズを調整してください。');return;}edited();currentTime=Math.min(project.duration,Math.max.apply(null,project.cards.map(function(c){return c.dropAt+project.dropDuration;})));setPlaying(false);syncSettings();status(button.dataset.layout==='center'?'選んだカードを画面の中央に移動しました。':'カードを並べました。ドラッグでさらに調整できます。');});});
   $('flip-now').addEventListener('click',function(){if(renderBusy)return;var c=cardByID(selected);if(isMystery()){setPlaying(false);setOpening(project.cards.indexOf(c),currentTime);return;}c.flipAt=Math.max(c.dropAt,currentTime);edited();extendDuration();syncSettings();status(c.flipAt>currentTime?'登場より前にはめくれないため、登場時刻に合わせました。':'選んだカードが'+currentTime.toFixed(2)+'秒からめくれるようにしました。');});
   $('sequence-cards').addEventListener('click',function(){if(renderBusy)return;var interval=Math.max(.1,Math.min(10,number($('sequence-interval').value,.8)));$('sequence-interval').value=interval;try{project=Model.sequence(project,currentTime,interval) || project;edited();syncSettings();status('現在の位置から、'+interval+'秒間隔でめくるようにしました。');}catch(e){reportError(e,'この時刻からは設定できません。再生位置か間隔を短くしてください。');}});
@@ -1360,8 +1397,9 @@
     if(isSpin()){
       // Match the panel's device pixels plus sampling headroom. Full-size
       // rendering is independent of the preview canvas and panel dimensions.
-      var scale=Math.min(1,1600/Math.max(project.width,project.height),
-        Math.max(420,Math.max(w,h)*(window.devicePixelRatio || 1)*1.4)/Math.max(project.width,project.height));
+      var pixels=Math.max(w,h)*(window.devicePixelRatio || 1);
+      var previewPixels=Math.min(Math.max(1600,pixels),Math.max(420,pixels*1.4));
+      var scale=Math.min(1,previewPixels/Math.max(project.width,project.height));
       var width=Math.max(1,Math.round(project.width*scale)),height=Math.max(1,Math.round(project.height*scale));
       if(canvas.width!==width || canvas.height!==height){
         canvas.width=width;canvas.height=height;

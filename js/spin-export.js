@@ -1,7 +1,7 @@
 'use strict';
 const spin=require('./spin');
 const graphics=require('./spin-render');
-const {readFrames}=require('./alpha-source');
+const {readFrames,canCarryAlpha}=require('./alpha-source');
 
 // Decode only the visible part plus filter taps. Keep extra sampling headroom
 // for the near corners. Do not enlarge a source just to pipe it back to JS.
@@ -83,7 +83,10 @@ async function* frames(project,sources,options,signal,plan,compact) {
       let reader=readers.get(key);
       if (!reader) {
         const controller=new AbortController();
+        const extent=box.viewport || source;
+        const downsample=box.size.width<extent.width || box.size.height<extent.height;
         const request={size:box.size,viewport:box.viewport,path:card.mediaPath,offset,
+          panelMedia:true,filterAlpha:downsample && (source.decoder || canCarryAlpha(source.pixelFormat)),
           ffmpegPath:options.ffmpegPath || 'ffmpeg',fps:project.fps,duration:project.duration,
           decoder:source.decoder,frameRate:source.frameRate,rgba:true,single,signal:controller.signal,limitThreads:true,holdLast:true};
         reader={controller,request,stream:readFrames(request),targets:[],single,done:false};

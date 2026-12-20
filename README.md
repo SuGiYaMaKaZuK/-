@@ -1,22 +1,46 @@
-# NOLAB-kid v0.45.1
+# NOLAB-kid v0.46.0
 
 Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リング**、折れ線グラフ、カード、分割など12種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.45.1.zip)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.46.0.zip)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.45.1.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.46.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.45.1** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.46.0** を確認できます。
+
+## 縦動画リングの画質と4K出力
+
+**更新後は、今の設定で書き出し直すだけで画質の改善が反映されます。** 回転で細くなる映像の文字や線がぼけにくくなり、拡大するときも輪郭を保ちます。透過PNGを縮小したときに透明部分の色が縁に混ざるのも抑えます。
+
+[旧版と同じ範囲を2倍で比較](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/spin-hq-compare.png)　[回転とピックアップの見本（5.5秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-hq-demo.mp4)　[設定画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/spin-hq-panel.png)
+
+### 解像度を選ぶ
+
+1. **プラグイン → # 元素材 → 縦動画リング** を開くか、保存済みのリングを開きます。
+2. **設定 → 基本の設定 → 向き・解像度** を開きます。横に広いパネルでは右側を下にスクロールします。
+3. 用途に合わせて選び、**書き出し** を押します。背景の上に重ねる場合は、プレビュー上部の **背景透過** をオンにします。
+
+| 用途 | 選択肢 | 出力サイズ |
+|---|---|---|
+| 通常の横動画 | 横長（初期設定） | 1920 × 1080 |
+| 通常の縦動画 | 縦長 | 1080 × 1920 |
+| 横の4K動画 | 4K 横 | 3840 × 2160 |
+| 縦の4K動画 | 4K 縦 | 2160 × 3840 |
+
+- 解像度の変更に合わせて各素材のX・Y位置を換算します。回転速度、長さ、フレームレート、背景透過、紹介文は変わりません。
+- 4KはフルHDの4倍の画素数です。書き出し時間とファイル容量は増えます。元の素材にない細部は復元できません。
+- 出力はSDRのRec.709、ProRes 4444 MOVです。見本MP4には確認用の背景を合成しています。元の画像・動画は変更しません。
+- 高さ2160pxを超える演出や素材の配置を共有する場合は、受け取るPCもv0.46以降に更新してください。
 
 ## 縦動画リングの背景を透過する
 
 **プラグイン → # 元素材 → 縦動画リング** を開くと、最初から **背景透過** がオンです。保存済みのリングは以前の設定を保ちます。
 
-1. プレビュー上部、**＋ 素材** の右にある **背景透過** にチェックを入れます。小さい画面では「プレビュー」タブを開きます。
+1. プレビュー上部、**＋ 素材** または **素材を変更** の右にある **背景透過** にチェックを入れます。小さい画面では「プレビュー」タブを開きます。
 2. **書き出し** で透過情報を含むProRes 4444のMOVを作成します。市松模様は透明な範囲を示す目印で、書き出した動画には入りません。
 3. Premiereのタイムラインで背景映像を **V1** に置き、プロジェクトパネルに読み込まれたMOVを同じ時間の **V2** に重ねます。背景映像がないと透明な部分が黒く見えることがあります。
 
@@ -140,7 +164,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リ
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.45.1 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.46.0 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 

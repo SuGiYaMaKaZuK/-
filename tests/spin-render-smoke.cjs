@@ -32,6 +32,7 @@ function info(f) {
   assert.equal(progress.at(-1),1);
   const streams=info(out);assert.equal(streams.length,1);
   const [v]=streams;
+  assert.deepEqual([v.color_space,v.color_transfer,v.color_primaries],['bt709','bt709','bt709']);
   assert.equal(v.codec_name,'prores');assert.match(v.pix_fmt,/^yuva444p/);
   assert.deepEqual([v.width,v.height,+v.nb_frames,+v.duration],[480,270,20,2]);
   const pixels=ff('-i',out,'-pix_fmt','rgba','-f','rawvideo','-');
@@ -68,6 +69,14 @@ function info(f) {
       assert.ok(rgb.every(v=>i<10 ? v>247 : v<8),'visible underlay on frame '+i);
     }
   }
+  // Half the pixels are opaque red. The hidden half contain bright cyan.
+  // Scaling unassociated color first would produce a gray fringe.
+  const pattern=path.join(dir,'透過.png'),w=128,h=128,rgba=Buffer.alloc(w*h*4);
+  for(let i=0;i<rgba.length;i+=4)rgba.set(i%8?[255,0,0,255]:[0,255,255,0],i);
+  execFileSync('ffmpeg',['-v','error','-f','rawvideo','-s','128x128','-pix_fmt','rgba','-i','-','-frames:v','1',pattern],{input:rgba});
+  const scaled=await load('alpha-source').firstFrame({ffmpegPath:'ffmpeg',path:pattern,size:{width:32,height:32},panelMedia:true,filterAlpha:true,rgba:true});
+  const mid=scaled.subarray(4*(16*32+16),4*(16*32+17));
+  assert.ok(mid[0]>244 && mid[1]<5 && mid[2]<5 && Math.abs(mid[3]-128)<3,'filtered RGBA '+[...mid]);
   const original=fs.readFileSync(out);
   p.duration=10;
   const controller=new AbortController();

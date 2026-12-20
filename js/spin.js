@@ -67,6 +67,18 @@
     return {w,h,radius,k,tilt,f,items,width:2*w*f/(1-k),height:2*h*f/(1-k)};
   }
 
+  // Pan is measured in pixels on the face of a *front-facing* panel. Keep
+  // the crop fixed even if the new canvas fits the ring on a different axis.
+  function resize(p,width,height) {
+    const before=layout(p).width;
+    p.width=width;p.height=height;
+    const ratio=layout(p).width/before;
+    for(const card of p.cards) {
+      card.mediaX=Math.max(-2*width, Math.min(2*width,(card.mediaX || 0)*ratio));
+      card.mediaY=Math.max(-2*height,Math.min(2*height,(card.mediaY || 0)*ratio));
+    }
+  }
+
   function pose(p,time,base) {
     const progress=Math.max(0,Math.min(time/pickup.start(p),1)), s=p.spin;
     const cycle=progress*TAU, pulse=s.motion==='pulse';
@@ -150,5 +162,5 @@
     return {x:(w-base.width-2*(card.mediaX || 0))/(2*w),y:(h-base.height-2*(card.mediaY || 0))/(2*h),
       width:base.width/w,height:base.height/h};
   }
-  return {defaults,validate,sequence,layout,pose,scene,projectPoint,localPoint,hitTest,crop,aspect,pickup};
+  return {defaults,validate,sequence,layout,resize,pose,scene,projectPoint,localPoint,hitTest,crop,aspect,pickup};
 }));

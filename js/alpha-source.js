@@ -44,9 +44,20 @@ async function* readFrames(options) {
     const {width,height,x,y} = options.viewport;
     filters.push('crop='+width+':'+height+':'+x+':'+y+':exact=1');
   }
-  filters.push('format=rgba');
-  if (!options.rgba) filters.push('alphaextract');
-  filters.push('scale=' + size.width + ':' + size.height + ':flags=' + (options.rgba ? 'lanczos' : 'area'));
+  const resize='scale=' + size.width + ':' + size.height + ':flags=';
+  if (options.panelMedia) {
+    // Downsample associated colors to keep transparent source RGB out of
+    // visible pixels. The renderer, like the other media readers, takes
+    // straight RGBA. Opaque YUV can be scaled and converted in one pass.
+    if (options.filterAlpha) filters.push('format=gbrap','premultiply=inplace=1');
+    filters.push(resize+'lanczos+accurate_rnd+full_chroma_int');
+    if (options.filterAlpha) filters.push('format=gbrap','unpremultiply=inplace=1');
+    filters.push('format=rgba');
+  } else {
+    filters.push('format=rgba');
+    if (!options.rgba) filters.push('alphaextract');
+    filters.push(resize+(options.rgba?'lanczos':'area'));
+  }
   // The ring compositor retains the last texture itself. Avoid piping
   // thousands of identical RGBA frames for a short clip.
   if (!single && options.holdLast) {

@@ -241,14 +241,17 @@
   function formatNote() {
     const needsLine = state.presets.some(p=>(all || selected.has(p.id)) && p.project.mode==='line');
     const needsSpin = state.presets.some(p=>(all || selected.has(p.id)) && p.project.mode==='spin');
+    const tallRing = (all && state.assets.some(a=>a.referenceHeight>2160)) ||
+      (needsSpin && state.presets.some(p=>(all || selected.has(p.id)) && p.project.mode==='spin' && p.project.height>2160));
     const needsPickup=needsSpin && state.presets.some(p=>(all || selected.has(p.id)) && CardSpin.pickup.enabled(p.project));
     const legacy = $('share-format').querySelector('[value=legacy]');
-    legacy.disabled = needsLine || needsSpin;
+    legacy.disabled = needsLine || needsSpin || tallRing;
     if (legacy.disabled && $('share-format').value==='legacy') $('share-format').value='lossless';
     const mode = $('share-format').value;
     showSize();
     const hints = {lossless:'画質そのまま · v0.39以降', references:'受信側にも同じ素材が必要', legacy:'v0.37・0.38で開く'};
-    const version=needsLine?'v0.45':needsPickup?'v0.42':'v0.41', effect=needsLine?'折れ線グラフ':needsPickup?'ピックアップ':'縦動画リング';
+    const version=tallRing?'v0.46':needsLine?'v0.45':needsPickup?'v0.42':'v0.41';
+    const effect=tallRing?'高さ2160px超':needsLine?'折れ線グラフ':needsPickup?'ピックアップ':'縦動画リング';
     $('share-format-hint').textContent = legacy.disabled ? (mode==='references'?'同じ素材と'+version+'以降が必要':effect+' · '+version+'以降') : hints[mode];
     $('share-compression').classList.toggle('no-originals',mode === 'references');
     $('share-export').textContent = mode === 'references' ? '設定だけを共有ファイルに保存' : '共有ファイルを作成';
