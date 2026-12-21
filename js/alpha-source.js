@@ -37,7 +37,9 @@ async function* readFrames(options) {
   // Keep pre-seek timestamps until fps has selected that frame, including at EOF.
   if (options.displayFrame && options.offset) filters.push('fps=1000:start_time=0:round=up');
   filters.push('setpts=PTS-STARTPTS');
-  const early=!single && options.holdLast && options.frameRate>fps;
+  // Seeking on a 1 ms clock generates duplicate timestamps. Sample the
+  // requested output rate before scaling those pictures or applying alpha.
+  const early=!single && options.holdLast && (options.frameRate>fps || (options.displayFrame && options.offset));
   const rate='fps='+fps+':eof_action=pass:round=up';
   if (early) filters.push(rate,'trim=duration='+duration);
   if (options.viewport) {

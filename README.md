@@ -1,16 +1,42 @@
-# NOLAB-kid v0.46.0
+# NOLAB-kid v0.47.0
 
-Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リング**、折れ線グラフ、カード、分割など12種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
+Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オープニング**、縦動画リング、折れ線グラフ、カード、分割など13種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.46.0.zip)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.47.0.zip)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.46.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.47.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.46.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.47.0** を確認できます。
+
+## 爆発オープニング
+
+**プラグイン → # 元素材 → 爆発オープニング** を開きます。左上のオレンジ色のサムネイルが目印です。追加の素材は不要です。初期設定は1920×1080、60fps、19.15秒です。
+
+[タイトルの編集画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/impact-panel.png)　[4分割の編集画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/impact-board.png)　[再生見本（MP4）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)
+
+1. プレビュー下の6つのボタンか、設定の「場面を編集」で編集したい場面を選びます。狭いパネルでは「プレビュー」と「設定」を切り替えます。
+2. 文字や色を変えます。フォントの「選択」で書体を選ぶか、インストール済みのフォント名を入力します。各場面で別の書体を使えます。
+3. **▶ ここから** でその場面の頭から確認します。通常の再生ボタンは、場面を選んだ直後なら作品の先頭から再生します。
+4. **書き出し** で6場面をまとめた動画を作成します。1場面だけ使いたい場合は **この場面だけ書き出す** をオンにします。オフに戻すと、ほかの場面で設定した文字や素材も元のまま使えます。
+
+| プレビューのボタン | 変更できる内容 |
+| --- | --- |
+| タイトル | 上段・下段の文字、色、爆発、市松模様、揺れ、奥行き、色ずれ、背景素材 |
+| 質問 | 呼びかけの文、続く質問、光の色 |
+| 4分割 | 見出し、4枠の文字と素材、登場順、見本の絵、中央の強調、グリッチ、光の色 |
+| ひと言 | 下の字幕、縁の色 |
+| 縦書き | 字幕、文字色。改行で右から左へ最大6列 |
+| 締め | 強調と続き、追記とその色、最後の画面を延ばす秒数 |
+
+- タイトルの初期文には専用の手描き文字を使っています。文章やフォントを変更しても、立体感、色ずれ、揺れは残ります。入力したフォント名を消すと標準に戻ります。
+- エクスプローラーから「タイトル背景」や4分割の各枠に画像・動画をドロップできます。「選択」でも追加できます。素材の位置はプレビュー上のドラッグやX・Yで調整します。図解の素材はその枠の登場から再生し、短い動画は最後の絵で止まります。
+- 「場面を編集」の秒数はその場面を、「基本の設定」の長さは書き出す範囲全体を変更します。「締め」の追記は初期設定では最後の7フレームだけです。**最後の画面を延ばす（秒）** に「2」と入れると、手前のタイミングを変えずに2秒延ばせます。
+- **背景の種類 → 透過** で市松模様や方眼を消し、Premiere上の動画に重ねられます。追加した背景画像や爆発も消したい場合は、素材を外して「爆発」をオフにします。
+- 書き出しは無音のProRes 4444 MOVです。音声はPremiereで合わせます。保存した演出を別のPCに渡すときは両方のPCにv0.47以降を入れ、同じフォントを用意してください。すべての場面の素材をグループ共有する場合は、1場面だけの指定を解除して保存してください。
 
 ## 縦動画リングの画質と4K出力
 
@@ -164,7 +190,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**縦動画リ
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.46.0 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.47.0 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 

@@ -12,7 +12,7 @@ const chartSource = fs.readFileSync(path.join(__dirname, '../js/line-chart.js'),
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
 const pickupSource = fs.readFileSync(path.join(__dirname, '../js/spin-pickup.js'), 'utf8');
 const spinSource = fs.readFileSync(path.join(__dirname, '../js/spin.js'), 'utf8');
-const modelSource = fs.readFileSync(path.join(__dirname, '../js/model.js'), 'utf8');
+const modelSource = ['impact','model'].map(name=>fs.readFileSync(path.join(__dirname,'../js/'+name+'.js'),'utf8')).join('\n');
 
 function setup(options = {}) {
   const root = options.root || path.resolve('/tmp/カード %20 "演出"\u2028');

@@ -404,3 +404,26 @@ test('all data supports media and placements even without saved effects',async t
   const group=target.mediaGroups.image.groups.find(g=>g.name==='立ち絵');
   assert.equal(Groups.groupFor(target,'image',target.assets[0].mediaPath),group.id);
 });
+
+test('impact opener preset shares only active media and preserves the complete editable script',async t=>{
+  const {transfer,file,dest,image,video}=await fixture(t),state=Lib.create(),target=Lib.create();
+  const scene=require('../js/impact'),p=Model.createProject('impact');
+  Object.assign(p.cards[0],{mediaPath:video,mediaType:'video'});
+  Object.assign(p.cards[4],{mediaPath:image,mediaType:'image',mediaScale:150,mediaX:30,mediaY:-20});
+  p.impact.columns='縦書き\nの例';p.impact.titleFont='メイリオ';
+  Model.applyMotionOrder(p,[3,0,1,2]);
+  scene.hold(p,2);scene.choose(p,'board');
+  const preset=Lib.savePreset(state,{name:'4分割の図解',groupId:'main',project:p});
+  const scope='preset:'+preset.id;
+  await assert.rejects(transfer.pack(state,scope,file,{legacy:true}),/v0.47/);
+  await fs.unlink(video);
+  const info=await transfer.pack(state,scope,file);
+  assert.equal(info.files,1);
+  await transfer.unpack(file,dest,apply=>apply(target));
+  const imported=target.presets[0].project;
+  assert.deepEqual(imported.impact,p.impact);
+  assert.equal(imported.cards[0].mediaPath,'');
+  assert.deepEqual(await fs.readFile(imported.cards[4].mediaPath),await fs.readFile(image));
+  assert.deepEqual(Model.validate(imported),[]);
+  assert.equal(p.cards[0].mediaPath,video);
+});

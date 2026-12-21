@@ -428,7 +428,8 @@
 @media (max-width:540px) and (max-height:460px) {
   .discord-ui .base-template { padding:4px; min-height:0 }
   .discord-ui .base-template .mode-title { font-size:11px; line-height:1.25; padding:4px 0 0 }
-  .discord-ui .base-template .mode-thumbnail { height:clamp(36px,11vh,50px); aspect-ratio:auto }
+  .discord-ui .base-templates { row-gap:4px }
+  .discord-ui .base-template .mode-thumbnail { height:clamp(32px,calc(25vh - 57px),50px); aspect-ratio:auto; object-fit:contain }
 }
 
 .discord-ui .editor-status:empty { padding:0; border:0; min-height:0 }
@@ -453,7 +454,7 @@
 #mystery-settings textarea { resize:vertical; box-sizing:border-box; width:100%; min-width:0; background:#202127; border:1px solid #454750; color:inherit; font:inherit; padding:6px; }
 
 body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,body[data-mode="pips"] #open-sabu-picker { display:none }
-@media(min-width:881px){body[data-mode="pips"] #editor-dialog .workspace{grid-template-columns:minmax(0,1fr) minmax(240px,30%)}}
+@media(min-width:881px){body[data-mode="pips"] #editor-dialog .workspace,body.impact-no-media #editor-dialog .workspace{grid-template-columns:minmax(0,1fr) minmax(240px,30%)}}
 .pip-label-editor { display:grid; gap:6px; margin-top:8px; }
 #pips-settings .basic-fields > label, .pip-label-editor > label { min-width:0; }
 #pips-settings input, .pip-label-editor select, #mystery-settings [data-font-input] { min-width:0; max-width:100%; }
@@ -726,3 +727,53 @@ body[data-mode="line"] #preview { cursor:default }
 #line-settings .line-checks label { display:flex; align-items:center; gap:6px; cursor:pointer }
 #line-settings input[type=checkbox] { margin:0; width:16px; height:16px; accent-color:#5865f2; cursor:pointer }
 #line-settings .font-field { margin-top:6px }
+
+/* Impact opener. Keep the six jumps reachable in the compact preview. */
+#pane-settings #impact-settings { min-width:0; padding:8px 10px 10px }
+#impact-settings .impact-choice,#impact-settings .impact-scope,#impact-settings .impact-ink,
+#impact-settings .impact-tail,#impact-settings .impact-cells {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; align-items:end
+}
+#impact-settings label { min-width:0; margin:0; color:#cacdd5; font-size:11px }
+#impact-settings .impact-cells { grid-template-columns:repeat(2,minmax(0,1fr)) }
+#impact-settings [data-impact-section] { display:grid; gap:7px; padding:2px 0 7px }
+#impact-settings [data-impact-section][hidden] { display:none }
+#impact-settings input:not([type=checkbox]),#impact-settings textarea,#impact-settings select {
+  min-width:0; width:100%; box-sizing:border-box; margin:3px 0 0
+}
+#impact-settings .impact-scope { align-items:center; padding:5px 0; grid-template-columns:minmax(0,1fr) auto }
+#impact-settings .impact-checks { display:flex; gap:13px; flex-wrap:wrap; margin-top:1px }
+#impact-settings .impact-checks label,#impact-settings .impact-scope label,#impact-settings .impact-grid {
+  display:flex; align-items:center; gap:5px; min-height:24px; cursor:pointer
+}
+#impact-settings input[type=checkbox] { appearance:auto; margin:0; width:14px; height:14px; accent-color:#7884ff; flex:none }
+#impact-settings .impact-hold { display:flex; align-items:center; justify-content:space-between; gap:5px }
+#impact-settings #impact-duration,#impact-settings #impact-hold { width:69px; margin:0; padding-inline:5px }
+#impact-settings select,#impact-settings button { padding-inline:6px; min-height:30px; font-size:12px }
+#impact-settings .font-field { min-width:0; margin:0; gap:5px }
+#impact-settings input[type=color] { display:block; width:40px; height:30px; padding:2px }
+#impact-settings textarea { min-height:79px; resize:vertical; font:inherit; font-size:13px; line-height:1.45 }
+#impact-settings .impact-range { display:grid; grid-template-columns:40px minmax(0,1fr) 36px; align-items:center; gap:5px; min-height:29px }
+#impact-settings .impact-range output { text-align:right; font-variant-numeric:tabular-nums }
+#impact-settings .impact-grid { margin-top:5px }
+#impact-settings details { margin:0 }
+#impact-settings summary { padding:5px 0; font-size:11px }
+#impact-parts { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr 1fr 1fr; padding:5px 7px; gap:3px; background:#232429 }
+#impact-parts button { min-width:0; min-height:28px; padding:4px 0; font-size:11px; color:#c0c3cd; background:#313338; border:1px solid transparent; border-radius:5px }
+#impact-parts button:hover { background:#41434b; color:white }
+#impact-parts [aria-pressed=true] { background:#515ecd; color:white }
+#impact-parts.impact-single [aria-pressed=true] { border-color:#d4d7ff }
+body[data-mode=impact] #background-badge,body[data-mode=impact] #sample-project,
+body[data-mode=impact]:not([data-impact-scene=board]) #motion-order,
+body[data-mode=impact] .selected-editor:not(.impact-has-source),
+body[data-mode=impact].impact-no-media #open-sabu-picker,
+body[data-mode=impact].impact-no-media .media-tools,
+body[data-mode=impact].impact-no-media #cards-list { display:none }
+body[data-mode=impact] #preview { cursor:default }
+body[data-mode=impact] #preview.dragging { cursor:grabbing }
+body[data-mode=impact][data-impact-scene=board] #preview { cursor:pointer }
+body[data-mode=impact] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff; outline-offset:-3px }
+@media(max-width:370px){
+  #impact-parts { padding:4px; gap:2px }
+  #impact-parts button { font-size:10px }
+}

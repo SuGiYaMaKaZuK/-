@@ -14,6 +14,10 @@
   }
   function labels(project) {
     const count = Model.activeCards(project).length;
+    if (project.mode === 'impact') {
+      const names=['タイトル背景','左上','右上','左下','右下'];
+      return Model.activeCards(project).map(card=>names[project.cards.indexOf(card)]);
+    }
     if (project.mode === 'spin') return Array.from({length:count}, (_, i) => '素材 ' + (i + 1));
     if (project.mode === 'half') return project.half.layout === 'rows' ? ['上', '下'] : ['左', '右'];
     if (project.mode === 'gallery' || project.mode === 'trapezoid') return ['左', '中央', '右'];
@@ -71,6 +75,7 @@
       // Mystery cards can also be retimed individually, independently from their entry sequence.
       const p = plan.project;
       ordered = Model.motionOrder(p);
+      if (p.mode === 'impact' && slots.length===5) ordered=[0].concat(ordered.map(i=>i+1));
       if (p.mode === 'mystery') {
         const times = Model.mysteryOpenTimes(p.mystery);
         ordered.sort((a, b) => times[a] - times[b]);
@@ -108,6 +113,12 @@
       throw new Error('各素材の配置先を選び直してください。');
     }
     if (grid && project.mode === 'cards') Model.arrange(project, 'grid');
+    // The board can also be used on its own. Translate the visible slots
+    // back to their stable project indices before assigning the sources.
+    if (project.mode==='impact') {
+      const active=Model.activeCards(project);
+      slots=slots.map(slot=>project.cards.indexOf(active[slot]));
+    }
     slots.forEach((slot, i) => assign(project.cards[slot], files[i]));
     if (plan.previous < plan.labels.length) {
       const errors = Model.validate(project);

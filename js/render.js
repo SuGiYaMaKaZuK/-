@@ -83,7 +83,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
+  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'impact' || project.mode === 'spin') {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -136,7 +136,7 @@ function validate(project, outputPath) {
   if (typeof outputPath !== 'string' || !path.isAbsolute(outputPath) || path.extname(outputPath).toLowerCase() !== '.mov') throw new Error('書き出し先は絶対パスの .mov ファイルにしてください。');
   activeCards(project).forEach(function (card, index) {
     const label = cardLabel(card, index);
-    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'relic' && project.mode !== 'showcase' && project.mode !== 'gallery' && project.mode !== 'spin') {
+    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'relic' && project.mode !== 'showcase' && project.mode !== 'gallery' && project.mode !== 'impact' && project.mode !== 'spin') {
       number(card.x, label + 'のX位置', -7680, 15360);
       number(card.y, label + 'のY位置', -4320, 8640);
       number(card.dropAt, label + 'の登場時刻', 0, project.duration);
@@ -330,12 +330,12 @@ function mediaInput(args,card,source,fps) {
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'spin') {
+  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'impact' || project.mode === 'spin') {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       // A tagged Rec.709 matrix and the corresponding RGB conversion must
       // travel together, including through the packet-copy hold optimization.
-      '-an',...(project.mode==='spin'?[
+      '-an',...(project.mode==='spin' || project.mode==='impact'?[
         '-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
         '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
         '-alpha_bits','16'
@@ -675,13 +675,13 @@ async function render(project, options) {
         assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-'+project.mode+'-'));
         Object.assign(assets, held.create(assetDirectory,project,options,plan.timeline,plan.draw.length));
       }
-    } else if (project.mode === 'spin') {
-      const frames = require('./spin-export');
+    } else if (project.mode === 'spin' || project.mode === 'impact') {
+      const frames = project.mode === 'impact' ? require('./impact-export') : require('./spin-export');
       const plan = frames.framePlan(project,sources);
       const compact = !!plan && !options.disableHeldFrames;
       assets = {frameStream: signal => frames(project,sources,options,signal,plan,compact)};
       if (compact) {
-        assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-spin-'));
+        assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-'+project.mode+'-'));
         Object.assign(assets,require('./held-frames').create(assetDirectory,project,options,plan.timeline,plan.draw.length));
       }
     } else if (project.mode === 'showcase' || project.mode === 'relic') {

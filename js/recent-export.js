@@ -15,6 +15,10 @@ async function stamp(file) {
 }
 
 function fontStamp(project, options) {
+  if (project.mode==='impact') {
+    if (options.fontsReady && !options.fontsReady()) return null;
+    return require('./impact-export').fontStamp(project,options.createCanvas);
+  }
   if (project.mode==='spin' && require('./spin-pickup').hasText(project)) {
     if (options.fontsReady && !options.fontsReady()) return null;
     const layer=require('./spin-caption').create(options.createCanvas);

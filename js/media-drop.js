@@ -72,7 +72,7 @@
       if (!target || !offered(event.dataTransfer)) return;
       event.preventDefault();
       event.stopPropagation();
-      try { options.receive(read(event.dataTransfer, options), target); }
+      try { options.receive(read(event.dataTransfer, options), target, event); }
       catch (error) { options.error(error); }
     });
     window.addEventListener('dragend', clear);

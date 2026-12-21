@@ -107,6 +107,9 @@ module.exports = function transfer(Lib, Model, Groups, mediaType) {
   }
   async function pack(state, scope, destination, options = {}) {
     const {sources, data, total, summary} = await measure(state, scope, options);
+    if (options.legacy && data.bundle.presets.some(p=>p.project.mode==='impact')) {
+      throw new Error('爆発オープニングの共有には両方のPCでv0.47以降が必要です。');
+    }
     if (options.legacy && (data.bundle.assets.some(a=>a.referenceHeight>2160) ||
         data.bundle.presets.some(p=>p.project.mode==='spin' && p.project.height>2160))) {
       throw new Error('高さ2160pxを超える演出や配置の共有には両方のPCでv0.46以降が必要です。');

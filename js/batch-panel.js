@@ -136,7 +136,7 @@
     const {plan, slots} = session;
     let replaced = 0;
     rows.querySelectorAll('[data-row]').forEach((row, index) => {
-      const slot = slots[index], previous = plan.project.cards[slot];
+      const slot = slots[index], previous = window.CardModel.activeCards(plan.project)[slot];
       const occupied = plan.occupied[slot];
       row.classList.toggle('will-replace', occupied);
       row.querySelector('select').value = slot;
