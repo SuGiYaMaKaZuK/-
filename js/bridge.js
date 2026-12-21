@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.47.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.48.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -178,6 +178,20 @@
     }
     if (!result || (multiple && !result.length)) return null;
     return multiple ? result.map(localMedia) : localMedia(result);
+  };
+  api.playheadInfo = async function (filePath, signal) {
+    var file = localMedia(filePath);
+    if (file.type !== 'video') throw new Error('動画を選んでください。');
+    return nodeRequire(path.join(root, 'js', 'render.js')).playheadInfo(file.path, {ffmpegPath:ffmpegPath(), signal:signal});
+  };
+  api.playheadFrame = async function (filePath, size, time, signal) {
+    var file = localMedia(filePath);
+    if (file.type !== 'video' || !Number.isInteger(size.width) || !Number.isInteger(size.height) ||
+        size.width < 1 || size.height < 1 || size.width > 960 || size.height > 540 ||
+        !Number.isFinite(time) || time < 0 || time > 86400) throw new Error('動画の開始位置を確認してください。');
+    var reader = nodeRequire(path.join(root, 'js', 'alpha-source.js'));
+    return reader.firstFrame({ffmpegPath:ffmpegPath(), path:file.path, decoder:size.decoder, size:size, offset:time,
+      displayFrame:true, rgba:true, limitThreads:true, tail:time<size.duration?time:0, signal:signal});
   };
   api.previewAlpha = async function (filePath, size, time, signal) {
     if (!path.isAbsolute(filePath) || !Number.isInteger(size.width) || !Number.isInteger(size.height) ||

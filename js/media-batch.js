@@ -97,11 +97,12 @@
     }
     return reverse ? result.reverse() : result;
   }
-  function assign(card, source) {
+  function assign(card, source, resetOnChange) {
     if (!source || !['image', 'video'].includes(source.type) || !(source.path || source.url) ||
         (source.path && (typeof source.path !== 'string' || source.path.includes('\0')))) {
       throw new Error('素材を読み取れません。ファイルを選び直してください。');
     }
+    if (resetOnChange && (!source.path || source.path !== card.mediaPath)) card.mediaOffset = 0;
     card.mediaPath = source.path || '';
     card.mediaType = source.type;
     card.name = (source.name || card.mediaPath.split(/[\\/]/).pop() || card.name).slice(0, 100);
@@ -119,7 +120,7 @@
       const active=Model.activeCards(project);
       slots=slots.map(slot=>project.cards.indexOf(active[slot]));
     }
-    slots.forEach((slot, i) => assign(project.cards[slot], files[i]));
+    slots.forEach((slot, i) => assign(project.cards[slot], files[i], project.mode === 'quad'));
     if (plan.previous < plan.labels.length) {
       const errors = Model.validate(project);
       if (errors.length) throw new Error(errors[0]);

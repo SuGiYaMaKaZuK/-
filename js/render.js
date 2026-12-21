@@ -163,6 +163,13 @@ function validate(project, outputPath) {
   });
 }
 
+function sourceSeek(args, offset, precise) {
+  if (offset > 0) {
+    args.push('-ss', String(offset));
+    if (precise) args.push('-noaccurate_seek');
+  }
+}
+
 // A seek past EOF can silently draw no front media; a damaged image used with
 // an infinite image loop can repeatedly fail decoding. Read without looping;
 // a second frame distinguishes animated sources from a single still.
@@ -184,14 +191,16 @@ async function checkMedia(project, options) {
       sources[index] = checked.get(key);
       continue;
     }
-    sources[index] = await new Promise(function (resolve, reject) {
+    const inspect = tail => new Promise(function (resolve, reject) {
       let child;
       // Probing only one or two pictures does not need a full set of
       // frame threads or the corresponding decode-ahead buffers.
       const args = ['-hide_banner', '-nostdin', '-loglevel', 'info', '-filter_threads','1',
         '-threads',card.mediaType==='video'?'2':'1'];
-      if (offset > 0) args.push('-ss', String(offset));
-      args.push('-i', card.mediaPath, '-map', '0:v:0', '-vf', 'showinfo=checksum=0');
+      const precise = project.mode === 'quad' && offset > 0;
+      sourceSeek(args, offset, precise);
+      const inspection = (precise ? alphaSource.playheadFilter(project.fps, tail) + ',' : '') + 'showinfo=checksum=0';
+      args.push('-i', card.mediaPath, '-map', '0:v:0', '-vf', inspection);
       if (card.mediaType === 'image') args.push('-vsync', '0');
       args.push('-frames:v', card.mediaType === 'image' ? '2' : '1', '-an', '-sn', '-dn', '-progress', 'pipe:1', '-nostats', '-f', 'null', '-');
       try { child = childProcess.spawn(options.ffmpegPath || 'ffmpeg', args, { shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { reject(launchFailure(error)); return; }
@@ -230,6 +239,14 @@ async function checkMedia(project, options) {
         if (code !== 0) { reject(renderFailure(project, details, '', { card: card, index: index })); return; }
         const counts = stdout.match(/^frame=[ \t]*\d+\r?$/gm);
         const frames = counts ? Number(counts[counts.length - 1].slice(6)) : 0;
+        const clock = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(header);
+        const duration = clock ? Number(clock[1])*3600 + Number(clock[2])*60 + Number(clock[3]) : 0;
+        // Retry only an empty seek inside the container. In particular,
+        // keep rejecting an in point beyond the end of the file.
+        if (!frames && precise && !tail && offset < duration) {
+          resolve(inspect(offset));
+          return;
+        }
         if (!frames) {
           reject(card.mediaType === 'video' && card.mediaOffset > 0
             ? failure('MEDIA_OFFSET_OUT_OF_RANGE', cardLabel(card, index) + 'の素材の開始位置（' + card.mediaOffset + '秒）から再生できる映像がありません。開始位置を短くするか、素材を選び直してください。', details || stdout)
@@ -240,12 +257,23 @@ async function checkMedia(project, options) {
           reject(failure('MEDIA_DIMENSIONS_UNKNOWN', cardLabel(card, index) + 'の画像サイズを確認できません。素材を選び直すか、別の画像・動画形式に変換してお試しください。', details));
           return;
         }
-        resolve(Object.assign(dimensions, { pixelFormat, frameRate, decoder: alphaSource.webmDecoder(header), singleImage: card.mediaType === 'image' && frames === 1 }));
+        resolve(Object.assign(dimensions, { duration, tail, pixelFormat, frameRate, decoder: alphaSource.webmDecoder(header), singleImage: card.mediaType === 'image' && frames === 1 }));
       });
     });
+    sources[index] = await inspect(0);
     checked.set(key, sources[index]);
   }
   return sources;
+}
+
+// A single-frame inspection for clips unsupported by the CEP video decoder.
+// The full-resolution render still reads the original file.
+async function playheadInfo(mediaPath, options) {
+  const card = {mediaPath, mediaType:'video', mediaOffset:0};
+  const [source] = await checkMedia({mode:'cards', cards:[card]}, options);
+  const scale = Math.min(1, 960 / source.width, 540 / source.height);
+  return {width:Math.max(1, Math.round(source.width * scale)), height:Math.max(1, Math.round(source.height * scale)),
+    duration:source.duration, decoder:source.decoder};
 }
 
 // Place the original source in a fixed, transparent frame. Cropping the source
@@ -294,12 +322,20 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
     x = '\'floor((' + width + '-overlay_w)/2+' + panX + '+0.5)\'';
     y = '\'floor((' + height + '-overlay_h)/2+' + panY + '+0.5)\'';
   }
-  const timeline = card.mediaType === 'video' ? ',tpad=start_mode=clone:start_duration=' + startsAt + ':stop_mode=clone:stop_duration=' + duration : '';
+  const precise = project.mode === 'quad' && card.mediaType === 'video';
+  // Split entrances may fall between output frames. Carry that fraction
+  // through the source clock and pad only whole frames after sampling.
+  const ticks = Math.round(startsAt * fps * 1000000);
+  const fraction = ticks % 1000000;
+  const phase = fraction ? 'settb=1/' + (fps * 1000000) + ',setpts=PTS+' + fraction + ',' : '';
+  const clock = precise ? phase + alphaSource.playheadFilter(fps, source && source.tail) : 'setpts=PTS-STARTPTS';
+  const delay = precise ? 'start=' + Math.floor(ticks / 1000000) : 'start_duration=' + startsAt;
+  const timeline = card.mediaType === 'video' ? ',tpad=start_mode=clone:' + delay + ':stop_mode=clone:stop_duration=' + duration : '';
   // The same timestamp selection can run before expensive conversion and
   // scaling on high-rate inputs. Keep it after scaling for lower-rate video.
   const early = card.mediaType==='video' && source && source.frameRate>fps;
-  const rate = ',fps=' + fps;
-  graph.push('[' + input + ':v]setpts=PTS-STARTPTS' + (early ? rate : '') + ',format=rgba,' + transform + ',setsar=1' + (early ? '' : rate) + timeline + ',trim=duration=' + duration + '[' + prefix + 'scaled]');
+  const rate = precise ? '' : ',fps=' + fps;
+  graph.push('[' + input + ':v]' + clock + (early ? rate : '') + ',format=rgba,' + transform + ',setsar=1' + (early ? '' : rate) + timeline + ',trim=duration=' + duration + '[' + prefix + 'scaled]');
   graph.push('color=c=' + (fill || 'black@0') + ':s=' + width + 'x' + height + ':r=' + fps + ':d=' + duration + ',format=rgba[' + prefix + 'canvas]');
   graph.push('[' + prefix + 'canvas][' + prefix + 'scaled]overlay=x=' + x + ':y=' + y + ':format=auto[' + prefix + 'frame]');
   return prefix + 'frame';
@@ -318,12 +354,12 @@ function isStationaryImage(card, source) {
 
 // A verified still is repeated after compositing. Looping its input too can
 // queue multiple full-resolution decodes before the first frame is ready.
-function mediaInput(args,card,source,fps) {
+function mediaInput(args,card,source,fps,precise) {
   if (card.mediaType==='image') {
     if (isStationaryImage(card,source)) args.push('-threads','1');
     else args.push('-loop','1');
     args.push('-framerate',String(fps));
-  } else if (card.mediaOffset) args.push('-ss',String(card.mediaOffset));
+  } else sourceSeek(args, card.mediaOffset, precise);
   if (source && source.decoder) args.push('-c:v',source.decoder);
   args.push('-i',card.mediaPath);
 }
@@ -446,7 +482,7 @@ function buildSplitArgs(project, outputPath, sources, assets) {
     const curve = curves[index];
     const changingDim = curve && curve.segments.length;
     if (card.mediaPath) {
-      mediaInput(args,card,sources && sources[index],fps);
+      mediaInput(args,card,sources && sources[index],fps,project.mode === 'quad');
       const frame = mediaFrame(graph, input, prefix, width, height, project, card, dropAt, sources && sources[index]);
       graph.push('[' + frame + ']' + (still && changingDim ? repeatStill(project) : 'null') + '[' + prefix + 'media]');
       input += 1;
@@ -812,4 +848,4 @@ async function render(project, options) {
   return render(project,Object.assign({},options,{disableHeldFrames:true}));
 }
 
-module.exports = { buildArgs: buildArgs, render: render };
+module.exports = { buildArgs, render, playheadInfo };

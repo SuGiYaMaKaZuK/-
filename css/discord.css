@@ -777,3 +777,67 @@ body[data-mode=impact] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff
   #impact-parts { padding:4px; gap:2px }
   #impact-parts button { font-size:10px }
 }
+
+/* Per-clip in point in the 4/5-panel editor. */
+#pane-media .card-row.has-playhead .card-info { min-width:0 }
+#pane-media .clip-start, #pane-settings .clip-start {
+  display:flex; align-items:center; justify-content:space-between; gap:5px; min-height:25px;
+  padding:2px 6px; margin-top:2px; font-size:11px; line-height:1.25;
+  background:#262947; color:#dbe0ff; border:1px solid #595f92; border-radius:6px;
+  white-space:nowrap; font-variant-numeric:tabular-nums
+}
+#pane-media .clip-start:hover, #pane-settings .clip-start:hover { background:#444c9d; border-color:#a6aeff; color:white }
+#pane-settings .clip-start { width:100%; min-height:32px; margin-top:6px; padding:5px 10px; font-size:12px }
+#pane-media .clip-start .clip-stamp, #pane-settings .clip-start .clip-stamp { font-weight:600 }
+@media (min-width:881px) {
+  #pane-media .card-row.has-playhead { grid-template-rows:auto; grid-template-columns:45px minmax(0,1fr) auto; gap:4px }
+  #pane-media .has-playhead .source-thumb { grid-area:1 / 1; height:46px }
+  #pane-media .has-playhead .media-button { grid-area:1 / 3; padding:3px 5px; min-height:32px }
+  #pane-media .card-row.has-playhead .clip-start { font-size:10px; gap:3px; padding-inline:4px }
+}
+#source-playhead {
+  color:#f2f3f5; background:#2b2d31; border:1px solid #484b54; border-radius:13px;
+  box-shadow:0 12px 40px #0007; padding:14px; margin:auto; overflow:auto;
+  width:min(570px,calc(100vw - 16px)); max-width:none; max-height:calc(100vh - 14px);
+  font-variant-numeric:tabular-nums
+}
+#source-playhead::backdrop { background:#090a10a8 }
+#source-playhead header, #source-playhead footer, .playhead-time, .playhead-transport, .playhead-transport label {
+  display:flex; gap:6px; align-items:center; justify-content:space-between
+}
+#source-playhead header > div { min-width:0 }
+#source-playhead h2 { font-size:15px; line-height:1.4; font-weight:700; margin:0 }
+#playhead-file { color:#c4c7d2; font-size:12px; line-height:1.45; margin:2px 0 0; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+#source-playhead button { font-size:12px; font-weight:600; padding:4px 10px; min-height:34px; white-space:nowrap }
+#source-playhead #playhead-close { width:32px; min-height:32px; padding:0; font-size:20px; flex:none }
+#playhead-screen {
+  margin:12px 0 8px; position:relative; display:grid; place-items:center; border-radius:7px;
+  background:#111216; overflow:hidden; aspect-ratio:16/9; max-height:max(85px,calc(100vh - 247px)); width:100%
+}
+#playhead-picture, #playhead-picture > * { position:absolute; inset:0; width:100%; height:100%; object-fit:contain }
+#playhead-message { position:relative; font-size:12px; color:#e6e8f0; background:#15161bd9; border-radius:6px; padding:6px 10px; margin:6px; text-align:center }
+#playhead-message:empty { display:none }
+.playhead-time { color:#b8bbc8; font-size:12px }
+#playhead-time { color:#c1c8ff; font-size:13px; font-weight:700 }
+#source-playhead #playhead-range { display:block; min-height:24px; width:100%; margin:0 0 5px; padding:0; cursor:ew-resize }
+.playhead-transport { justify-content:flex-start }
+#source-playhead #playhead-play { width:40px; background:#454a62; color:#fff }
+#source-playhead #playhead-play:hover { background:#565e84 }
+.playhead-transport label { margin:0 0 0 auto; font-size:12px; color:#d6d9e5; gap:5px; min-width:0 }
+#source-playhead #playhead-seconds { text-align:right; padding:4px 8px; width:92px; min-width:0; min-height:34px; font-size:13px; font-variant-numeric:tabular-nums }
+#playhead-seconds::-webkit-inner-spin-button { display:none }
+#source-playhead footer { margin-top:12px; padding-top:12px; border-top:1px solid #41434c; justify-content:flex-start }
+#source-playhead #playhead-apply { margin-left:auto; background:#5865f2; color:#fff; padding-inline:16px }
+#source-playhead #playhead-apply:hover { background:#4752c4 }
+@media (max-width:380px), (max-height:470px) {
+  #source-playhead { padding:9px; border-radius:9px; width:min(540px,calc(100vw - 10px)); max-height:calc(100vh - 10px) }
+  #source-playhead h2 { font-size:13px }
+  #playhead-file { margin:0; font-size:11px }
+  #playhead-screen { margin:7px 0 4px; max-height:max(70px,calc(100vh - 207px)) }
+  #source-playhead button { padding:3px 7px; min-height:30px }
+  #source-playhead #playhead-apply { padding-inline:9px }
+  #source-playhead #playhead-play { width:35px }
+  #source-playhead #playhead-seconds { width:80px; min-height:30px; padding-inline:4px; font-size:12px }
+  #source-playhead footer { margin-top:7px; padding-top:7px }
+  #source-playhead #playhead-range { margin-bottom:2px }
+}

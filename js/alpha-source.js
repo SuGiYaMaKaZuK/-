@@ -20,6 +20,15 @@ function decodeError(message, details) {
   return error;
 }
 
+// Match a paused HTML video: keep the picture on screen at the playhead,
+// including the tail of the last frame, rather than the next presentation.
+function playheadFilter(fps, tail) {
+  // An audio stream can outlast the video. When the playhead is still
+  // inside that file, extend the final picture through the requested time.
+  const hold = tail ? 'tpad=stop_mode=clone:stop_duration=' + (Math.ceil(tail) + 1) + ',' : '';
+  return hold + 'fps=' + fps + ':start_time=0:round=up:eof_action=pass';
+}
+
 // Read exactly one source plane at a time. Both the async iterator and the encoder's
 // stdin honor backpressure, even for long clips. Nothing is written to the source.
 async function* readFrames(options) {
@@ -35,7 +44,7 @@ async function* readFrames(options) {
   const filters = [];
   // Browser seeks display the last presented frame at or before the playhead.
   // Keep pre-seek timestamps until fps has selected that frame, including at EOF.
-  if (options.displayFrame && options.offset) filters.push('fps=1000:start_time=0:round=up');
+  if (options.displayFrame && options.offset) filters.push(playheadFilter(1000, options.tail));
   filters.push('setpts=PTS-STARTPTS');
   // Seeking on a 1 ms clock generates duplicate timestamps. Sample the
   // requested output rate before scaling those pictures or applying alpha.
@@ -107,4 +116,4 @@ async function firstFrame(options) {
   return result;
 }
 
-module.exports = { canCarryAlpha, webmDecoder, readFrames, firstFrame };
+module.exports = { canCarryAlpha, webmDecoder, readFrames, firstFrame, playheadFilter };

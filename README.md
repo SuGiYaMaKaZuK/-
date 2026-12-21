@@ -1,16 +1,33 @@
-# NOLAB-kid v0.47.0
+# NOLAB-kid v0.48.0
 
 Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オープニング**、縦動画リング、折れ線グラフ、カード、分割など13種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.47.0.zip)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.48.0.zip)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.47.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.48.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.47.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.48.0** を確認できます。
+
+## 4・5分割で動画の開始位置を選ぶ
+
+[5枠で開始位置を変えた動画を見る（3.2秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/quad-playhead-demo.mp4)
+
+1. **4・5分割スライド → 素材** で、変更する動画名の下の **開始 0:00.000** を押します。選択した枠の **設定 → 再生開始位置** からも開けます。
+2. 映像の下のバーをドラッグするか、**▶** で再生して使いたい場面で止めます。秒数を直接入力することもできます。
+3. **この位置に決定** を押します。各枠は登場した瞬間から、指定した位置の動画を再生します。**▶** で全体を確認し、次も使う場合は演出を **保存** します。
+
+| 動画ごとに「開始」を選択 | 映像を見ながら開始位置を決定 |
+|---|---|
+| ![同じ動画を5枠に入れて、別々の開始位置を設定](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/quad-start.png) | ![中央の動画を3.75秒から再生する設定](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/quad-playhead.png) |
+
+- **−1f / ＋1f** または **← / →** で出力の1コマ分、**Shift ＋ ← / →** で1秒ずつ移動します。矢印キーは秒数の入力欄を出てから使います。
+- **今の場面** は、演出プレビューでその枠に映っている場面に移動します。**先頭** は0秒、**× / Esc** は変更を取り消します。確定後は **Ctrl ＋ Z** で戻せます。
+- 同じ動画を複数の枠に入れても開始位置は独立しています。枠を入れ替えると開始位置も動画と一緒に移り、別のファイルに差し替えると0秒に戻ります。短い動画は最終フレームを保持します。
+- パネルで直接再生できない動画は、バーを止めた位置の静止画をFFmpegで表示します。映像が表示できない場合も秒数は入力できます。書き出しは元の動画を使い、素材ファイルとPremiereの再生ヘッドには変更を加えません。
 
 ## 爆発オープニング
 
@@ -190,7 +207,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オー
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.47.0 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.48.0 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 
@@ -332,7 +349,8 @@ v0.28.1では、8種類の演出すべてでProRes 4444のエンコードを高�
 1. **プラグイン → # 元素材 → 4・5分割スライド** に4点または5点をまとめてドロップします。開いた後も **設定 → 分割数** で切り替えられます。
 2. **設定 → 配置** で **横4列** または **田の字（2×2）** を選びます。5分割では **横5列** と **上3枚・下2枚** を選べます。横5列で「中央から」を押すと 3 → 2 → 4 → 1 → 5 の順に降ります。
 3. **登場の間隔** を **0秒** にすると全枠が同時に降ります。各素材の大きさ・X/Y、降りてくる時間、境界線の太さと色も調整できます。
-4. **▶** で動きを確認し、**書き出し** で映像を作成します。次回も使う設定は **保存** でグループに登録します。
+4. 動画の途中から始める場合は **素材 → 開始** で[再生開始位置を選びます](#45分割で動画の開始位置を選ぶ)。
+5. **▶** で動きを確認し、**書き出し** で映像を作成します。次回も使う設定は **保存** でグループに登録します。
 
 ![同じ4素材が上から降りる動画。左が横4列、右が田の字](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/four-panel-slide.gif)
 
