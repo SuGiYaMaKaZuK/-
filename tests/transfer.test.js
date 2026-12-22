@@ -427,3 +427,22 @@ test('impact opener preset shares only active media and preserves the complete e
   assert.deepEqual(Model.validate(imported),[]);
   assert.equal(p.cards[0].mediaPath,video);
 });
+
+test('date titles share independent fonts and image placement, and transparent titles need no files',async t=>{
+  const {transfer,file,dest,image}=await fixture(t),state=Lib.create(),target=Lib.create();
+  const p=Model.createProject('time');
+  Object.assign(p.time,{upper:'今夜の予定',lower:'PM8:30',upperFont:'游明朝',lowerFont:'Georgia',scale:95});
+  const clear=Lib.savePreset(state,{name:'透過',groupId:'main',project:p});
+  Object.assign(p.cards[0],{mediaPath:image,mediaType:'image',mediaScale:125,mediaX:36,mediaY:-22});
+  Lib.savePreset(state,{name:'背景付き',groupId:'main',project:p});
+  await assert.rejects(transfer.pack(state,'all',file,{legacy:true}),/v0.49/);
+  assert.equal((await transfer.pack(state,'preset:'+clear.id,file+'.clear.nolab')).files,0);
+  assert.equal((await transfer.pack(state,'group:main',file)).files,1);
+  await transfer.unpack(file,dest,apply=>apply(target));
+  assert.equal(target.presets[0].project.cards[0].mediaPath,'');
+  const restored=target.presets[1].project,background=restored.cards[0];
+  assert.deepEqual(restored.time,p.time);
+  assert.deepEqual([background.mediaScale,background.mediaX,background.mediaY],[125,36,-22]);
+  assert.deepEqual(await fs.readFile(background.mediaPath),await fs.readFile(image));
+  assert.deepEqual(Model.validate(restored),[]);
+});

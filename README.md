@@ -1,16 +1,34 @@
-# NOLAB-kid v0.48.0
+# NOLAB-kid v0.49.0
 
-Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オープニング**、縦動画リング、折れ線グラフ、カード、分割など13種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
+Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**日時テロップ**、爆発オープニング、縦動画リング、折れ線グラフ、カード、分割など14種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.48.0.zip)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.49.0.zip)　[日時テロップの見本（3秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/time-demo.mp4)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.48.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.49.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.48.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.49.0** を確認できます。
+
+## 日時テロップ
+
+**プラグイン → # 元素材 → 日時テロップ** を開きます。中央から線が伸び、その上下に文字が現れます。初期設定は1920×1080、60fps、1.15秒です。
+
+[時計柄と透過の動画見本（3秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/time-demo.mp4)
+
+1. 左の **上段** と **下段** に、日付や時刻、見出しなどを入力します。パネルが狭いときは **文字・背景** タブを開きます。片方を空欄にすると、その段は表示されません。
+2. 背景を選びます。最初は **透過** です。見本の雰囲気にするなら **時計柄** を押します。自分の画像を使う場合は **＋** から選ぶか、画像をプレビューへドロップします。
+3. **▶ 再生** で最初から確認します。**設定** の **登場速度** で動きの速さを、**長さ** で全体の秒数を変えられます。長さを延ばすと、文字がそろった後の表示時間が延びます。
+4. **書き出し** で無音のProRes 4444 MOVを作成します。透過で使うときは、Premiereのタイムラインで元映像より上のトラックに重ねてください。
+
+![日時テロップの編集画面。左に上下の文字と背景、中央にプレビュー、右にサイズや速度の調整](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/time-panel.png)
+
+- **フォント・文字サイズ** を開き、上段と下段を個別に調整できます。入力欄の横の色を押すと文字色が変わります。**上下を交換** で書式も一緒に入れ替わります。
+- **設定** では全体サイズ、上下の間隔、線の色・太さ、文字の影も変えられます。横・縦ともにフルHDと4Kに対応します。
+- 背景画像や動画は縦横比を保って画面を覆います。プレビュー上のドラッグで位置を調整でき、**設定** で大きさとX/Yを入力できます。**透過** または **時計柄** を押すと、選択中の素材が外れます。元ファイルは残り、**戻す** で復元できます。
+- **保存** からグループに残せます。共有するときは両方のPCでv0.49.0以降を使ってください。標準の日時用数字や時計柄に追加素材は不要です。任意のフォントは受け取るPCにも用意してください。
 
 ## 4・5分割で動画の開始位置を選ぶ
 
@@ -31,7 +49,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オー
 
 ## 爆発オープニング
 
-**プラグイン → # 元素材 → 爆発オープニング** を開きます。左上のオレンジ色のサムネイルが目印です。追加の素材は不要です。初期設定は1920×1080、60fps、19.15秒です。
+**プラグイン → # 元素材 → 爆発オープニング** を開きます。オレンジ色のサムネイルが目印です。追加の素材は不要です。初期設定は1920×1080、60fps、19.15秒です。
 
 [タイトルの編集画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/impact-panel.png)　[4分割の編集画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/impact-board.png)　[再生見本（MP4）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)
 
@@ -207,7 +225,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オー
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.48.0 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.49.0 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 
@@ -454,6 +472,8 @@ v0.28.1では、8種類の演出すべてでProRes 4444のエンコードを高�
 グループ・保存済み演出・素材と配置・画像動画の振り分けは、同じPCのパネル内に保存します。JSON保存／JSONを開くは演出1件の設定用で、ライブラリや素材グループ全体のバックアップではありません。
 
 ## 開発・確認状況
+
+日時テロップは `node tests/time-ui-smoke.cjs` でパネル操作と登場時の画素を、`node tests/time-render-smoke.cjs` でMOVの透過・時刻・背景・静止区間を検証します。前者はPlaywrightとChromium、後者は `@napi-rs/canvas`、FFmpeg、FFprobeを使います。環境変数 `TIME_4K=1` で縦横の4K書き出しも検証します。
 
 `npm test` でモデル・ファイル処理・互換性・素材グループを確認します。PlaywrightとChromiumを用意して `node tests/ui-smoke.cjs`、`node tests/editing-ui-smoke.cjs`、`node tests/channels-ui-smoke.cjs`、`node tests/file-drop-ui-smoke.cjs`、`node tests/compact-layout-ui-smoke.cjs`、`node tests/performance-ui-smoke.cjs`、`node tests/alpha-outline-ui-smoke.cjs`、`node tests/quad-ui-smoke.cjs` と `node tests/half-dimming-ui-smoke.cjs` を実行できます。動画確認にはFFmpeg・ffprobeを使用します。パネル利用時にnpmの導入は不要です。
 

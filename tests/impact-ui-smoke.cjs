@@ -47,7 +47,7 @@ const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
       return file.startsWith(root+path.sep)?route.fulfill({path:file}):route.abort();
     });
     await page.goto(base+'/index.html',{timeout:60000});
-    assert.equal(await ui('#channel-template-count').innerText(),'13');
+    assert.equal(await ui('#channel-template-count').innerText(),'14');
     await ui('#empty-open-templates').click();
     await page.waitForFunction(()=>{
       const thumb=document.getElementById('impact-thumbnail');

@@ -841,3 +841,49 @@ body[data-mode=impact] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff
   #source-playhead footer { margin-top:7px; padding-top:7px }
   #source-playhead #playhead-range { margin-bottom:2px }
 }
+
+/* Date title. Keep the editable lines and the optional background together. */
+#pane-media #time-copy,#pane-settings #time-settings { min-width:0; padding:8px 10px 10px }
+#pane-media #time-copy { border:0; padding:3px 0 6px; margin:0 0 7px; border-bottom:1px solid #43464f }
+#time-copy legend { font-size:12px; font-weight:600; color:#eff0f6; padding:0 }
+#time-copy label,#time-settings label { min-width:0; margin:0; color:#d4d7e2; font-size:11px }
+#time-copy input,#time-settings input { box-sizing:border-box; min-width:0; margin:0 }
+#time-copy input[type=text] { width:100%; font-size:13px; padding-inline:7px }
+#time-copy .time-row { display:grid; grid-template-columns:minmax(0,1fr) 32px; align-items:center; gap:6px; margin-bottom:6px }
+#time-copy .time-row label { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px; align-items:center; white-space:nowrap }
+#time-copy input[type=color],#time-settings input[type=color] { width:32px; height:30px; padding:2px }
+#time-copy .time-actions,#time-settings .time-ink { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px }
+#time-copy button,#time-settings button { min-height:28px; padding:4px 7px; font-size:11px }
+#time-play { background:#4956ca; color:white }
+#time-play:hover { background:#5966e0 }
+#time-copy details { margin:5px 0 0 }
+#time-copy summary { padding:5px 0; font-size:11px; color:#c4c9dc; cursor:pointer }
+#time-copy .font-field { min-width:0; margin:5px 0 0; gap:5px }
+#time-copy .font-field input { margin-top:3px; font-size:12px }
+#time-copy .time-range,#time-settings .time-range {
+  display:grid; grid-template-columns:60px minmax(0,1fr) 37px; align-items:center; min-height:30px; gap:5px;
+}
+#time-copy .time-range { grid-template-columns:36px minmax(0,1fr) 37px }
+#time-copy output,#time-settings output { text-align:right; font-variant-numeric:tabular-nums }
+#time-copy input[type=range],#time-settings input[type=range] { width:100% }
+#time-settings .time-ink { margin-top:6px }
+#time-settings .time-ink label { display:flex; align-items:center; gap:5px; cursor:pointer }
+#time-settings input[type=checkbox] { appearance:auto; width:14px; height:14px; accent-color:#7884ff }
+body[data-mode=time] #pane-media .media-tools { align-items:center; flex-wrap:wrap; color:#eff0f6; font-size:12px }
+body[data-mode=time] #pane-media #open-batch { margin-left:auto }
+body[data-mode=time] #pane-media .media-tools button { padding-inline:5px }
+body[data-mode=time] #pane-media #open-batch svg { display:none }
+#pane-media :is(#time-transparent,#time-pattern)[aria-pressed=true] { background:#464f81; color:white; box-shadow:inset 0 0 0 1px #a3aeff }
+body[data-mode=time] #pane-media :is(#time-transparent,#time-pattern)[aria-pressed=false] { background:#35383f; color:#e5e9f7 }
+body[data-mode=time] #detach-card-media,body[data-mode=time] #sample-project,
+body[data-mode=time] .selected-editor:not(.time-has-source) { display:none }
+body[data-mode=time] #preview-wrap.file-drag-over { outline:3px dashed #bec5ff; outline-offset:-3px }
+body[data-mode=time] #preview { cursor:default }
+body[data-mode=time] #preview.has-backdrop { cursor:grab }
+body[data-mode=time] #preview.dragging { cursor:grabbing }
+@media (max-width:880px) and (max-height:410px) {
+  #time-copy legend { display:none }
+  #pane-media #time-copy { padding-block:0 3px; margin-bottom:5px }
+  #time-copy .time-row { margin-bottom:4px }
+  #time-copy .time-type { margin-top:2px }
+}

@@ -6,6 +6,7 @@
   // Each card gets its own canvas only when its tile first becomes visible.
   function drawOriginal(thumb) {
     var mode=thumb.id.split('-')[0], demo=Lib.baseProject(mode);
+    if(mode==='time')demo.time.pattern=true;
     if(mode==='showcase'){
       demo.width=thumb.width;demo.height=thumb.height;
       CardShowcase.draw(thumb.getContext('2d'),demo,2,null);
@@ -17,7 +18,7 @@
       c.restore();
     }else Panel.drawThumbnail(thumb,demo);
   }
-  var thumbnails=['impact','showcase','gallery','relic','spin','line'].map(function(mode){return $(mode+'-thumbnail');});
+  var thumbnails=['time','impact','showcase','gallery','relic','spin','line'].map(function(mode){return $(mode+'-thumbnail');});
   if(window.IntersectionObserver){
     var visibleOriginals=new IntersectionObserver(function(entries){
       entries.forEach(function(entry){
@@ -28,7 +29,7 @@
     });
     thumbnails.forEach(function(canvas){visibleOriginals.observe(canvas);});
   }else thumbnails.forEach(drawOriginal);
-  var modes={impact:{name:'爆発オープニング',accent:'#ff9257'},line:{name:'折れ線グラフ',accent:'#46e1ba'},spin:{name:'縦動画リング',accent:'#68d5df'},relic:{name:'ミステリー紹介シーン',accent:'#b89adc'},gallery:{name:'3枚の画像紹介',accent:'#c6c9c4'},showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
+  var modes={time:{name:'日時テロップ',accent:'#b4acff'},impact:{name:'爆発オープニング',accent:'#ff9257'},line:{name:'折れ線グラフ',accent:'#46e1ba'},spin:{name:'縦動画リング',accent:'#68d5df'},relic:{name:'ミステリー紹介シーン',accent:'#b89adc'},gallery:{name:'3枚の画像紹介',accent:'#c6c9c4'},showcase:{name:'アイテム紹介',accent:'#ec66df'},pips:{name:'進行トラッカー',accent:'#ee3315'},mystery:{name:'ミステリーカード紹介',accent:'#d7ab5b'},cards:{name:'カードをめくる',accent:'#ed6ba8'},half:{name:'2分割スライド',accent:'#80b4ed'},trapezoid:{name:'台形3分割スライド',accent:'#38c5e0'},quad:{name:'4分割スライド',accent:'#77ceb0'},highlight:{name:'画像を強調',accent:'#e4de4f'}};
   function text(value){return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function status(message,error){$('status-text').textContent=message;$('status').classList.toggle('error',!!error);$('editor-status').textContent=message;$('editor-status').classList.toggle('error',!!error);}
   function mode(project){return modes[project.mode]?project.mode:'cards';}

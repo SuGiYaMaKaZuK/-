@@ -13,6 +13,7 @@ const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 
 const activeCards = model.activeCards;
+const canvasModes = new Set(['mystery','relic','pips','line','showcase','gallery','impact','spin','time']);
 // Fixed QP 1 keeps the finest quantization instead of searching for a
 // bitrate-constrained quantizer for every slice. Preserve profile and alpha.
 const proRes4444 = ['-c:v', 'prores_ks', '-profile:v', '4', '-qscale:v', '1', '-pix_fmt', 'yuva444p10le'];
@@ -51,6 +52,11 @@ function renderFailure(project, details, outputPath, sourceOverride) {
     return failure('MEDIA_DECODE_FAILED', label + 'を読み込めません。素材を選び直すか、PNG・JPEG画像やMP4動画に変換してお試しください。', details);
   }
   if (/No space left on device|Disk quota exceeded/i.test(details)) return failure('OUTPUT_DISK_FULL', '書き出し先の空き容量が足りません。空き容量を増やすか、別の保存先を選んでください。', details);
+  // A missing filter also emits "Error opening output file". Identify the
+  // actual cause before suggesting the user change a working destination.
+  const missingFilter = /No such filter:\s*['"]?([a-z_0-9]+)/i.exec(details);
+  if (missingFilter) return failure('FFMPEG_FILTER_MISSING',
+    'FFmpegに必要なフィルター「'+missingFilter[1]+'」がありません。対応するFFmpegをパネルのbinフォルダーに入れてください。',details);
   if (/Permission denied|Access is denied|Read-only file system|Error opening output|Failed to open.*output|Could not open.*output/i.test(details)) return failure('OUTPUT_WRITE_FAILED', '動画を保存できません。保存先の権限を確認し、別のフォルダーを選んでください。', details);
   return failure('RENDER_FAILED', '動画を書き出せませんでした。素材と保存先を確認して、もう一度お試しください。', details);
 }
@@ -83,7 +89,7 @@ function validate(project, outputPath) {
   if (!Array.isArray(project.cards) || project.cards.length < 1 || project.cards.length > 12) throw new Error('カードは1〜12枚にしてください。');
   if (project.backgroundMode && ['transparent', 'solid'].indexOf(project.backgroundMode) === -1) throw new Error('背景は透過または単色にしてください。');
   if (project.backgroundMode === 'solid') color(project.backgroundColor, '背景の色');
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'impact' || project.mode === 'spin') {
+  if (canvasModes.has(project.mode)) {
     const errors = model.validate(project);
     if (errors.length) throw new Error(errors.join(' / '));
   }
@@ -136,7 +142,7 @@ function validate(project, outputPath) {
   if (typeof outputPath !== 'string' || !path.isAbsolute(outputPath) || path.extname(outputPath).toLowerCase() !== '.mov') throw new Error('書き出し先は絶対パスの .mov ファイルにしてください。');
   activeCards(project).forEach(function (card, index) {
     const label = cardLabel(card, index);
-    if (!splitCount && project.mode !== 'highlight' && project.mode !== 'mystery' && project.mode !== 'relic' && project.mode !== 'showcase' && project.mode !== 'gallery' && project.mode !== 'impact' && project.mode !== 'spin') {
+    if (!splitCount && project.mode !== 'highlight' && !canvasModes.has(project.mode)) {
       number(card.x, label + 'のX位置', -7680, 15360);
       number(card.y, label + 'のY位置', -4320, 8640);
       number(card.dropAt, label + 'の登場時刻', 0, project.duration);
@@ -366,12 +372,12 @@ function mediaInput(args,card,source,fps,precise) {
 
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
-  if (project.mode === 'mystery' || project.mode === 'relic' || project.mode === 'pips' || project.mode === 'line' || project.mode === 'showcase' || project.mode === 'gallery' || project.mode === 'impact' || project.mode === 'spin') {
+  if (canvasModes.has(project.mode)) {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       // A tagged Rec.709 matrix and the corresponding RGB conversion must
       // travel together, including through the packet-copy hold optimization.
-      '-an',...(project.mode==='spin' || project.mode==='impact'?[
+      '-an',...(project.mode==='spin' || project.mode==='impact' || project.mode==='time'?[
         '-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
         '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
         '-alpha_bits','16'
@@ -711,8 +717,12 @@ async function render(project, options) {
         assetDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'card-reveal-'+project.mode+'-'));
         Object.assign(assets, held.create(assetDirectory,project,options,plan.timeline,plan.draw.length));
       }
-    } else if (project.mode === 'spin' || project.mode === 'impact') {
-      const frames = project.mode === 'impact' ? require('./impact-export') : require('./spin-export');
+    } else if (project.mode === 'spin' || project.mode === 'impact' || project.mode === 'time') {
+      let frames;
+      if (project.mode === 'time') {
+        const time = require('./time-title');
+        frames = require('./scene-export')(time,time);
+      } else frames = project.mode === 'impact' ? require('./impact-export') : require('./spin-export');
       const plan = frames.framePlan(project,sources);
       const compact = !!plan && !options.disableHeldFrames;
       assets = {frameStream: signal => frames(project,sources,options,signal,plan,compact)};

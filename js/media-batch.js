@@ -14,6 +14,7 @@
   }
   function labels(project) {
     const count = Model.activeCards(project).length;
+    if (project.mode === 'time') return ['背景'];
     if (project.mode === 'impact') {
       const names=['タイトル背景','左上','右上','左下','右下'];
       return Model.activeCards(project).map(card=>names[project.cards.indexOf(card)]);
@@ -113,6 +114,7 @@
         !slots.every(i => Number.isInteger(i) && i >= 0 && i < plan.labels.length)) {
       throw new Error('各素材の配置先を選び直してください。');
     }
+    if (project.mode === 'time') project.time.pattern=false;
     if (grid && project.mode === 'cards') Model.arrange(project, 'grid');
     // The board can also be used on its own. Translate the visible slots
     // back to their stable project indices before assigning the sources.
@@ -120,7 +122,7 @@
       const active=Model.activeCards(project);
       slots=slots.map(slot=>project.cards.indexOf(active[slot]));
     }
-    slots.forEach((slot, i) => assign(project.cards[slot], files[i], project.mode === 'quad'));
+    slots.forEach((slot, i) => assign(project.cards[slot], files[i], project.mode === 'quad' || project.mode === 'time'));
     if (plan.previous < plan.labels.length) {
       const errors = Model.validate(project);
       if (errors.length) throw new Error(errors[0]);

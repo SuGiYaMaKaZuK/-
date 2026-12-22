@@ -98,6 +98,7 @@
       var board=Spin.layout(project);
       frame={width:Math.max(16,board.width),height:Math.max(16,board.height)};
     }
+    if(project.mode==='time')frame={width:project.width,height:project.height};
     if(project.mode==='impact'){
       var area=Impact.artSize(project,project.cards.indexOf(c));
       frame={width:Math.max(16,area.width),height:Math.max(16,area.height)};

@@ -25,7 +25,7 @@ function fontStamp(project, options) {
     try { return createHash('sha256').update(layer.pixels(project)).digest('hex'); }
     finally { layer.clear(); }
   }
-  if (!['mystery','relic','pips','showcase','gallery','line'].includes(project.mode)) return '';
+  if (!['mystery','relic','pips','showcase','gallery','line','time'].includes(project.mode)) return '';
   if (options.fontsReady && !options.fontsReady()) return null;
   // Font family names alone do not identify the glyphs currently installed.
   // Sample the actual text renderer at output resolution with no external media.
@@ -34,7 +34,10 @@ function fontStamp(project, options) {
     const ctx = canvas.getContext('2d',{willReadFrequently:true});
     const hash = createHash('sha256');
     function sample() { hash.update(ctx.getImageData(0,0,canvas.width,canvas.height).data); }
-    if (project.mode==='line') {
+    if (project.mode==='time') {
+      const title=require('./time-title').create(options.createCanvas);
+      try { title.draw(ctx,project,project.duration); } finally { title.clear(); }
+    } else if (project.mode==='line') {
       require('./line-chart').draw(ctx,project,project.duration);
     } else if (project.mode==='mystery') {
       const scene=require('./mystery');
