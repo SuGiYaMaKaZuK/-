@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {execFileSync}=require('node:child_process');
-const {createCanvas}=require('@napi-rs/canvas');
+const {createCanvas,GlobalFonts}=require('@napi-rs/canvas');
 const root=path.resolve(process.argv[2] || path.join(__dirname,'..'));
 const load=name=>require(path.join(root,'js',name));
 const model=load('model'),scene=load('impact'),encoder=load('impact-export'),render=load('render').render;
@@ -52,6 +52,49 @@ function sources() {
     '-threads','2','-pix_fmt','yuv420p','-crf','14',movie],raw);
 }
 (async()=>{
+  // The real panel registers this WOFF2 with document.fonts. Use the same
+  // file in the stand-alone canvas used by this smoke test.
+  const title=model.createProject('impact');
+  scene.choose(title,'title');
+  title.impact.upper='自分の編集を';title.impact.lower='もっと面白く!!';
+  // Skia caches a missing family on first use. Compare to a separate process
+  // with no registration so the first lookup in this process follows CEP.
+  const beforeLoad=execFileSync(process.execPath,['-e',[
+    'const title=JSON.parse(process.argv[1]);',
+    'const encoder=require(process.argv[2]);',
+    'const canvas=require(process.argv[3]);',
+    'process.stdout.write(encoder.fontStamp(title,canvas.createCanvas));'
+  ].join(''),JSON.stringify(title),path.join(root,'js','impact-export.js'),require.resolve('@napi-rs/canvas')],{encoding:'utf8'});
+  assert.ok(GlobalFonts.registerFromPath(path.join(root,'css/fonts/851-chikara-a.woff2'),scene.fontAlias));
+  const stamp=encoder.fontStamp(title,createCanvas);
+  assert.notEqual(stamp,beforeLoad,'reloading the face invalidates the output cache');
+  title.impact.titleFont='';
+  assert.equal(encoder.fontStamp(title,createCanvas),stamp,'old standard name');
+  const measure=createCanvas(32,32).getContext('2d');
+  measure.font=scene.titleFace(title.impact.titleFont,194);
+  assert.ok(Math.abs(measure.measureText('人の編集を').width-894.79)<1);
+  assert.ok(Math.abs(measure.measureText('丸パクリしたい!!').width-1248.12)<1);
+  // A saved project with edited wording must yield the same foreground pixels
+  // in the alpha MOV as the preview, including the split RGB edges.
+  title.impact.shake=0; title.impact.burst=false;
+  title.backgroundMode='transparent';title.fps=4;
+  scene.resize(title,1280,720);scene.duration(title,.5);
+  await encode(title);
+  const bytes=ff(['-ss','0.25','-i',outputPath,'-vf','format=rgba','-frames:v','1','-f','rawvideo','-']);
+  const expected=createCanvas(1280,720).getContext('2d');
+  const art=load('impact-art').create(createCanvas);
+  art.draw(expected,title,.25);
+  const image=expected.getImageData(0,0,1280,720).data;
+  art.clear();
+  let count=0,diff=0,edge=0;
+  for(let n=0;n<image.length;n+=4){
+    if(image[n+3]<255)continue;
+    if(image[n]>240 && image[n+1]>240 && image[n+2]>240)count++;
+    if(image[n]>240 && image[n+2]<40)edge++;
+    if(Math.abs(image[n+3]-bytes[n+3])>4 || Math.abs(image[n+1]-bytes[n+1])>20)diff++;
+  }
+  assert.ok(count>25000 && edge>3000 && diff<500,'letters '+count+', RGB '+edge+', differing samples '+diff);
+  assert.equal(bytes[3],0);
   sources();
   const p=model.createProject('impact');
   scene.resize(p,640,360);p.backgroundMode='transparent';p.fps=24;

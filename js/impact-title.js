@@ -1,61 +1,94 @@
 (function(root,factory){
-  const api=factory(root.CardFonts || require('./fonts'));
+  const api=factory(root.CardImpact || require('./impact'));
   if (typeof module==='object' && module.exports) module.exports=api;
   root.CardImpactTitle=api;
-}(typeof window!=='undefined'?window:this,function(fonts){
+}(typeof window!=='undefined'?window:this,function(scene){
   'use strict';
   const tau=Math.PI*2, clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-  // Pen paths for the two-line lettering. Ordinary text and selected fonts use
-  // measured type, with the same perspective, extrusion and channel separation.
-  const ink={
-    '人':'M5 86 L43 2 L60 7 L49 35 L104 84 L94 94 L43 49 L18 96 L8 95 Z',
-    'の':'M61 90 C97 50 82 3 38 24 C22 32 14 55 20 69 C29 83 52 43 56 29 L66 43 C59 67 38 101 14 87 C-17 67 4 17 36 10 C81 -3 112 23 91 71 Q83 85 67 96 Z',
-    '編':'M5 36 L23 2 L35 7 L20 30 L30 33 L38 23 L45 31 L30 52 L40 51 L39 44 L46 44 L50 62 L41 64 L40 59 L35 60 L32 95 L21 93 L23 62 L6 66 L5 56 L16 53 L23 43 Z M9 70 L18 67 L13 92 L6 92 Z M36 67 L43 66 L43 90 L35 87 Z M48 17 L91 13 L96 22 L46 27 Z M51 33 L95 29 L92 53 L60 56 L53 92 L43 86 Z M61 39 L60 47 L81 45 L83 37 Z M59 61 L99 57 L96 97 L89 94 L89 79 L86 79 L85 93 L80 94 L80 80 L77 80 L75 95 L70 94 L70 81 L67 81 L65 97 L55 94 Z M67 68 L67 75 L71 74 L71 67 Z M77 67 L77 74 L81 74 L81 66 Z M87 66 L86 73 L90 72 L91 66 Z',
-    '集':'M1 38 L33 3 L42 7 L33 19 L51 18 L59 3 L71 5 L67 17 L94 18 L95 23 L63 25 L62 30 L83 30 L81 36 L61 37 L60 42 L83 41 L81 47 L60 48 L59 54 L90 53 L91 60 L54 61 L52 65 L88 66 L91 73 L61 74 L84 87 L79 93 L51 81 L48 98 L37 96 L38 80 L15 91 L10 87 L32 74 L9 76 L7 70 L41 66 L42 61 L16 63 L17 35 L1 45 Z M29 26 L28 31 L49 31 L50 25 Z M28 38 L27 43 L48 42 L48 37 Z M27 49 L26 55 L47 54 L47 48 Z',
-    'を':'M7 25 L32 19 L57 5 L70 5 L59 17 L80 19 L86 27 L44 31 L27 51 Q43 38 58 48 Q80 34 104 39 Q80 43 62 61 L57 75 L41 75 L42 68 Q21 90 92 79 L90 89 Q2 110 26 74 L41 58 Q32 50 11 63 L3 58 L22 34 L7 36 Z',
-    '丸':'M0 34 L20 31 L26 6 L39 12 L33 29 L72 24 L66 85 L93 85 L91 97 Q47 98 49 87 L56 36 L29 41 L26 52 L41 57 L37 67 L23 63 L17 95 L6 91 L12 59 L1 56 L1 50 L13 47 L15 42 L0 46 Z M55 22 L59 18 L65 23 L61 27 Z',
-    'パ':'M8 85 L25 23 L40 27 L21 92 L11 93 Z M66 40 L78 33 L98 85 L86 96 Z M70 22 L84 6 L102 21 L88 38 Z M78 22 L87 30 L94 21 L85 14 Z',
-    'ク':'M1 49 L21 2 L36 5 L23 28 L79 20 L61 96 L46 93 L61 34 L20 41 L15 55 Z',
-    'リ':'M10 7 L33 12 L32 61 L12 58 Z M63 0 L85 2 L67 92 L53 94 L54 42 Z',
-    'し':'M26 7 L44 12 C17 93 43 91 87 77 L95 86 C21 123 -7 78 26 7 Z',
-    'た':'M6 34 L24 28 L40 6 L53 12 L42 26 L64 26 L63 34 L34 40 Q22 66 19 93 L3 86 Q6 62 16 43 L3 44 Z M61 46 L95 54 L92 66 L58 50 Z M61 76 L97 88 L93 100 Q62 90 56 84 Z',
-    'い':'M13 19 L31 20 Q26 51 37 79 L19 81 Q6 61 13 19 Z M71 26 L85 30 L95 71 L80 74 Q69 52 71 26 Z',
-    '!':'M11 65 L47 3 L69 7 L24 70 Z M1 81 L20 76 L40 97 L23 99 Z'
-  };
-  const top=[['人',219,212,146,152],['の',401,223,163,137],['編',562,190,195,186],
-    ['集',778,188,181,189],['を',968,193,119,179]];
-  const bottom=[['丸',34,362,163,161],['パ',215,357,161,175],['ク',401,363,140,171],
-    ['リ',529,368,136,163],['し',652,379,114,145],['た',777,373,145,150],
-    ['い',928,387,141,149],['!',1087,352,103,170],['!',1180,352,103,170]];
-  const commands={M:'moveTo',L:'lineTo',Q:'quadraticCurveTo',C:'bezierCurveTo',Z:'closePath'};
-  const pens={};
-  for(const ch of Object.keys(ink)){
-    // Uneven bristle edges in design coordinates keep their scale at 4K.
-    const path=pens[ch]=[];
-    let x=0,y=0,seed=ch.codePointAt(0);
-    for(const token of ink[ch].match(/[A-Z][^A-Z]*/g)){
-      const nums=token.slice(1).trim();
-      const [type]=token, args=nums?nums.split(/\s+/).map(Number):[];
-      if(type==='L'){
-        const dx=args[0]-x,dy=args[1]-y,length=Math.hypot(dx,dy), count=Math.ceil(length/2.2);
-        for(let n=1;n<count;n++){
-          seed=seed*16807%2147483647;
-          const off=(seed/2147483647-.5)*1.56/length;
-          path.push(['lineTo',[x+dx*n/count-dy*off,y+dy*n/count+dx*off]]);
-        }
+
+  // Measure the whole run so the font controls proportional kana, punctuation,
+  // mixed scripts and combining marks. Positions are in 1280 × 720 design units.
+  function layoutRow(c,s,text,upper,both) {
+    if(!text)return;
+    c.font=scene.titleFace(s.titleFont,194);
+    c.textAlign='left';c.textBaseline='alphabetic';
+    const m=c.measureText(text);
+    let a=m.actualBoundingBoxAscent || 160,b=m.actualBoundingBoxDescent || 0;
+    // Some headless canvases only return the ink bounds of the first run.
+    if(m.actualBoundingBoxRight<m.width*.65 && text.length>1) {
+      for(const ch of new Set(text)) {
+        const glyph=c.measureText(ch);
+        a=Math.max(a,glyph.actualBoundingBoxAscent || 0);
+        b=Math.max(b,glyph.actualBoundingBoxDescent || 0);
       }
-      path.push([commands[type],args]);
-      if(args.length){x=args[args.length-2];y=args[args.length-1];}
     }
+    const width=Math.max(1,m.width,m.actualBoundingBoxRight || 0);
+    const size=both?1:1.32;
+    // When a line needs shrinking, reserve room for shake on both sides.
+    const sx=width*size*1.005<=1256?size*1.005:1200/width;
+    const sy=Math.min(size,1.2*sx,(both?196:320)/Math.max(1,a+b));
+    const x=644-m.width*sx/2;
+    const y=both?(upper?355:518)-(1-sy)*68:360+(a-b)*sy/2;
+    return {text,x,y,sx,sy};
   }
-  function row(ctx,s,upper,both) {
-    const letters=upper?top:bottom;
-    const txt=(upper?s.upper:s.lower).trim().normalize('NFC');
-    if (!txt) return [];
-    if (!s.titleFont && txt===letters.map(item=>item[0]).join('')) {
-      return letters.map(([ch,x,y,w,h])=>({x:x+w/2,y:y+h/2+(both?0:upper?89:-87),w,h,path:pens[ch]}));
+
+  // Interlock short brush tips, but make room when heavier strokes meet.
+  // Test only the shared strip, once per edit at a fixed design scale.
+  function leading(make,font,upper,lower) {
+    const probe=make(640,48),c=probe.getContext('2d',{willReadFrequently:true});
+    c.font=font;c.scale(.5,.5);c.translate(0,-316);
+    c.globalCompositeOperation='lighter';
+    for(const row of [upper,lower]) {
+      c.save();c.translate(row.x,row.y);c.scale(row.sx,row.sy);
+      c.fillStyle=row===upper?'#ff0000':'#00ff00';c.fillText(row.text,0,0);c.restore();
     }
-    const face='bold 170px '+fonts.family(s.titleFont,'"Yu Gothic","Meiryo","Noto Sans CJK JP",sans-serif');
+    const pixels=c.getImageData(0,0,640,48).data;
+    probe.width=probe.height=1;
+    let count=0,depth=0;
+    for(let x=0;x<640;x++) {
+      let top=47,bottom=0;
+      while(top>=0 && pixels[(top*640+x)*4]<120)top--;
+      while(bottom<=top && pixels[(bottom*640+x)*4+1]<120)bottom++;
+      if(top>=bottom){count++;depth=Math.max(depth,top-bottom+1);}
+    }
+    // Each row moves half the overlap, plus room for the dark outline.
+    return count<5?0:Math.min(18,depth+4);
+  }
+  function printRow(c,s,row) {
+    if(!row)return;
+    const {text,x,y,sx,sy}=row;
+    c.save();
+    // Each color expands about the same vanishing point. Avoid over-separating
+    // narrow strokes when a long line has been scaled to fit the frame.
+    const spread=.018*s.rgb/100*Math.min(1,sx);
+    function pass(delta,color,outline) {
+      c.save();
+      c.translate(640,360);c.scale(1+delta,1+delta);c.translate(x-640,y-360);
+      c.scale(sx,sy);c.fillStyle=color;
+      if(outline){
+        c.strokeStyle=color;c.lineWidth=16;c.strokeText(text,0,0);
+      }
+      c.fillText(text,0,0);
+      c.restore();
+    }
+    pass(0,'#000000',true);
+    if(spread) {
+      pass(-spread,'#000000',true);
+      pass(spread,'#000000',true);
+      c.globalCompositeOperation='lighter';
+      const rgb=parseInt(s.titleColor.slice(1),16);
+      pass(spread,'rgb('+(rgb>>16)+',0,0)');
+      pass(0,'rgb(0,'+((rgb>>8)&255)+',0)');
+      pass(-spread,'rgb(0,0,'+(rgb&255)+')');
+    }else pass(0,s.titleColor);
+    c.restore();
+  }
+
+  // Preserve the scale, slant and channel treatment of explicitly chosen
+  // Windows fonts in existing projects.
+  function customRow(ctx,s,txt,upper,both) {
+    if (!txt) return [];
+    const face=scene.titleFace(s.titleFont,170);
     ctx.font=face;
     const chars=Array.from(txt), widths=chars.map(ch=>Math.max(5,ctx.measureText(ch).width));
     const total=widths.reduce((a,b)=>a+b,0);
@@ -73,29 +106,16 @@
   function paint(c,g,dx,dy,color,outline) {
     c.save();c.translate(g.x+dx,g.y+dy);
     c.fillStyle=color;c.strokeStyle=color;
-    if(g.path) {
-      const a=g.w/100,b=g.h/100;c.scale(a,b);c.translate(-50,-50);
-      c.beginPath();
-      for(const [op,args] of g.path)c[op](...args);
-      if(outline){c.lineWidth=outline/Math.min(a,b);c.stroke();}
-      c.fill('evenodd');
-    } else {
-      c.transform(g.sx,0,-.101*g.sy,g.sy,0,0);c.font=g.face;c.textAlign='center';c.textBaseline='alphabetic';
-      c.lineWidth=(outline || 1)/g.sy;
-      c.strokeText(g.ch,0,g.center);c.fillText(g.ch,0,g.center);
-    }
+    c.transform(g.sx,0,-.101*g.sy,g.sy,0,0);c.font=g.face;c.textAlign='center';c.textBaseline='alphabetic';
+    c.lineWidth=(outline || 1)/g.sy;
+    c.strokeText(g.ch,0,g.center);c.fillText(g.ch,0,g.center);
     c.restore();
   }
-  function lettering(make,k,s) {
-    const pad=108,w=1280+pad*2,h=446,y=138;
-    const front=make(Math.ceil(w*k),Math.ceil(h*k));
-    const c=front.getContext('2d');
-    c.scale(k,k);c.translate(pad,-y);c.lineJoin='round';c.lineCap='round';
-    const both=s.upper.trim() && s.lower.trim();
-    const glyphs=row(c,s,true,both).concat(row(c,s,false,both));
-    const dim=glyphs.length<13?1:Math.min(1,14/glyphs.length);
+  function customTitle(c,s,upper,lower,both) {
+    const glyphs=customRow(c,s,upper,true,both).concat(customRow(c,s,lower,false,both));
+    const dim=Math.min(1,14/glyphs.length);
     for(const g of glyphs){
-      const dx=(g.x-640)*.031*s.rgb/100*dim*(g.path?1:.43),dy=(g.y-360)*.020*s.rgb/100*dim;
+      const dx=(g.x-640)*.031*s.rgb/100*dim*.43,dy=(g.y-360)*.020*s.rgb/100*dim;
       paint(c,g,0,0,'#050205',16*dim);
       if(s.rgb) {
         paint(c,g,dx,dy,'#050205',15*dim);
@@ -105,11 +125,28 @@
         paint(c,g,dx*.60,dy*.6,'#fff42a',2*dim);
         paint(c,g,-dx*.60,-dy*.6,'#00ddff',2*dim);
       }
-      paint(c,g,0,0,s.titleColor,g.path?1.5*dim:.5);
+      paint(c,g,0,0,s.titleColor,.5);
     }
+  }
+  function lettering(make,k,s) {
+    const pad=108,w=1280+pad*2,h=446,y=138;
+    const front=make(Math.ceil(w*k),Math.ceil(h*k));
+    const c=front.getContext('2d');
+    c.scale(k,k);c.translate(pad,-y);c.lineJoin='round';c.lineCap='round';
+    const upper=s.upper.trim().normalize('NFC'), lower=s.lower.trim().normalize('NFC');
+    const both=upper && lower;
+    if(scene.builtIn(s.titleFont)){
+      const top=layoutRow(c,s,upper,true,both),bottom=layoutRow(c,s,lower,false,both);
+      if(both){
+        const gap=leading(make,c.font,top,bottom);
+        top.y-=gap;bottom.y+=gap;
+      }
+      printRow(c,s,top);
+      printRow(c,s,bottom);
+    } else customTitle(c,s,upper,lower,both);
     // Pin the silhouette to a common vanishing point. Extrude the cached mask
     // instead of stroking per-character paths for every depth sample and frame.
-    if(!s.depth || !glyphs.length) return {canvas:front,x:-pad,y,w,h};
+    if(!s.depth || (!upper && !lower)) return {canvas:front,x:-pad,y,w,h};
     const back=make(front.width,front.height), b=back.getContext('2d');
     b.drawImage(front,0,0);b.globalCompositeOperation='source-in';
     b.fillStyle='#050205';b.fillRect(0,0,back.width,back.height);

@@ -71,6 +71,7 @@ function setup(options = {}) {
       }
     }
   };
+  if (options.fontWindow) Object.assign(window,options.fontWindow);
   if (options.nativeDialog) window.cep = { fs: { showOpenDialog: options.nativeDialog } };
   if (!options.globalRequire) window.cep_node = { require: nodeRequire };
   // CEP mixed context exposes both window and Node's module/require globals.
@@ -331,4 +332,68 @@ test('batch review checks only selected originals and rejects missing, directory
     await assert.rejects(api.checkMediaFiles([valid,{path:path.resolve('/tmp/'+name)}]),e=>e.message.includes(name));
   }
   await assert.rejects(api.checkMediaFiles([{path:'invalid/relative.mp4'}]),/場所/);
+});
+
+test('CEP loads Kana A once from the extension and waits before exporting an edited title', async () => {
+  const files=[],faces=[];
+  let finish;
+  const ready=new Promise(resolve=>{finish=resolve;});
+  const env=setup({
+    fs:{promises:{readFile:async file=>{files.push(file);return Buffer.from('wOF2');}}},
+    fontWindow:{
+      FontFace:class {
+        constructor(name,bytes){this.name=name;this.bytes=Buffer.from(bytes).toString();}
+        load(){return ready;}
+      },
+      document:{fonts:{add:face=>faces.push(face)}}
+    }
+  });
+  const p=env.model.createProject('impact');
+  p.impact.upper='別の文字';
+  p.impact.titleFont=''; // A project saved before the bundled face existed.
+  const exporting=env.api.render(p);
+  const first=env.api.loadImpactFont();
+  assert.equal(first,env.api.loadImpactFont());
+  assert.deepEqual(files,[path.join(env.root,'css','fonts','851-chikara-a.woff2')]);
+  assert.equal(env.api.impactFontReady,false);
+  assert.equal(env.rendered.length,0);
+  assert.equal(env.scripts.length,0);
+  finish();
+  assert.equal((await exporting).imported,true);
+  assert.equal(faces.length,1);
+  assert.equal(faces[0].name,'NOLAB-851Chikara-A');
+  assert.equal(faces[0].bytes,'wOF2');
+  assert.equal(env.api.impactFontReady,true);
+  assert.equal(env.rendered[0].project.impact.upper,'別の文字');
+  await env.api.render(p);
+  assert.equal(files.length,1);
+});
+
+test('cancelling a first font load does not open the save dialog or start a movie',async()=>{
+  let finish;
+  const pending=new Promise(resolve=>{finish=resolve;});
+  const env=setup({fs:{promises:{readFile:()=>pending}},fontWindow:{
+    FontFace:class {load(){return Promise.resolve();}},
+    document:{fonts:{add(){}}}
+  }});
+  const project=env.model.createProject('impact');
+  const action=env.api.render(project);
+  env.api.cancelRender();
+  finish(Buffer.from('wOF2'));
+  assert.equal(await action,null);
+  assert.equal(env.rendered.length,0);
+  assert.equal(env.scripts.length,0);
+  assert.equal((await env.api.render(project)).imported,true);
+});
+
+test('a missing built-in face never silently exports replacement lettering or blocks custom fonts',async()=>{
+  const env=setup({fs:{promises:{readFile:async()=>{throw Error('ENOENT');}}}});
+  const p=env.model.createProject('impact');
+  await assert.rejects(env.api.render(p),/851チカラヅヨク/);
+  assert.equal(env.rendered.length,0);
+  assert.equal(env.scripts.length,0);
+  p.impact.titleFont='Meiryo';
+  assert.equal((await env.api.render(p)).imported,true);
+  p.impact.titleFont='';p.impact.part='ask';p.duration=p.impact.lengths[1]/60;
+  assert.equal((await env.api.render(p)).imported,true);
 });

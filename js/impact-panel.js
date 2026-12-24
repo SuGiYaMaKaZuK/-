@@ -52,7 +52,9 @@
         else if(field!==document.activeElement || field.value!==String(value))field.value=value;
         if(field.type==='range')field.nextElementSibling.value=value+'%';
       }
-      font.value=s[selected+'Font'] || '';color.value=s[selected+'Color'];
+      font.value=s[selected+'Font'] || '';
+      font.placeholder=selected==='title'?api.titleFont:'標準';
+      color.value=s[selected+'Color'];
       $('impact-color-name').textContent=namesInk[selected];
       editor.querySelector('.impact-grid').hidden=selected==='title' || p.backgroundMode!=='solid';
       editor.querySelector('[data-impact="checks"]').closest('label').hidden=p.backgroundMode!=='solid';

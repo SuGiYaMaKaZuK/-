@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.49.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.49.1', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -55,6 +55,26 @@
       card.mediaPath = api.hasHost ? path.join(root, 'examples', 'media', examples[index].file) : new URL('examples/media/' + examples[index].file, window.location.href).href;
     });
     return project;
+  };
+  // Keep the font private to this panel. CEP can read the local WOFF2 even
+  // when its file:// origin disallows URL-based font requests. Only load on use.
+  var titleFontTask;
+  api.impactFontReady = false;
+  api.loadImpactFont = function () {
+    if (!titleFontTask) titleFontTask = (async function () {
+      try {
+        var file = 'css/fonts/851-chikara-a.woff2';
+        var source = fs && root ? new Uint8Array(await fs.promises.readFile(path.join(root,file)))
+          : 'url("'+file+'") format("woff2")';
+        var face = new window.FontFace(window.CardImpact.fontAlias,source);
+        await face.load();
+        window.document.fonts.add(face);
+        api.impactFontReady = true;
+      } catch (error) {
+        throw new Error('内蔵フォント「851チカラヅヨク」を読み込めません。ZIPをすべて展開して再インストールするか、タイトルで別のフォントを選んでください。');
+      }
+    }());
+    return titleFontTask;
   };
   var nodeRequire = window.cep_node && window.cep_node.require ? window.cep_node.require : (typeof require === 'function' ? require : null);
   connection.nodeAvailable = !!nodeRequire;
@@ -354,6 +374,11 @@
     // Hold the lock while the asynchronous native save dialog is open, too.
     activeController = new AbortController();
     try {
+      // Resolve the face before both the reuse signature and the first frame.
+      if (project.mode==='impact' && window.CardImpact.needsFont(project)) {
+        await api.loadImpactFont();
+        if (activeController.signal.aborted) return null;
+      }
       var output = await host('pickOutput');
       if (!output || activeController.signal.aborted) return null;
       if (path.extname(output).toLowerCase() !== '.mov') output += '.mov';

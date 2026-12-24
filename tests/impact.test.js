@@ -168,3 +168,44 @@ test('the decoder crops off-screen pixels but the visible sample positions stay 
   p.cards[2].mediaX=1900;
   assert.equal(output.viewport(p,2,source),null);
 });
+
+test('the opener uses Kana A on both new and edited titles, without changing other scenes',()=>{
+  const p=project();
+  assert.equal(p.impact.titleFont,'851チカラヅヨク-かなA');
+  assert.equal(scene.needsFont(p),true);
+  for(const s of scene.scenes.slice(1))assert.equal(p.impact[s.id+'Font'],'');
+  p.impact.upper='また別の編集を';
+  p.impact.lower='ゲームで試したい!!';
+  const face=scene.titleFace(p.impact.titleFont,194);
+  assert.ok(face.includes(scene.fontAlias) && face.startsWith('400 '));
+  for(const name of ['',undefined,'　','851CHIKARA-DZUYOKU-KANA-A','851チカラヅヨク かなA']) {
+    p.impact.titleFont=name;
+    assert.equal(scene.needsFont(p),true);
+    assert.equal(scene.titleFace(name,194),face);
+  }
+  for(const name of ['Meiryo','游明朝','851チカラヅヨク-かなB']) {
+    p.impact.titleFont=name;
+    assert.equal(scene.needsFont(p),false);
+    const chosen=scene.titleFace(name,194);
+    assert.ok(chosen.startsWith('700 ') && chosen.includes(name) && !chosen.includes(scene.fontAlias));
+  }
+  p.impact.titleFont='';
+  scene.choose(p,'ask');assert.equal(scene.needsFont(p),false);
+  scene.choose(p,'title');assert.equal(scene.needsFont(p),true);
+  p.impact.lower='';assert.equal(scene.needsFont(p),true);
+  p.impact.upper='  ';assert.equal(scene.needsFont(p),false);
+  assert.equal(scene.needsFont(model.createProject('time')),false);
+});
+
+test('the bundled brush face and its notice ship with the stylesheets',()=>{
+  const fs=require('node:fs');
+  const dir=path.join(__dirname,'..','css','fonts');
+  const file=fs.readFileSync(path.join(dir,'851-chikara-a.woff2'));
+  assert.equal(file.toString('ascii',0,4),'wOF2');
+  assert.equal(file.readUInt32BE(8),file.length);
+  assert.equal(require('node:crypto').createHash('sha256').update(file).digest('hex'),
+    'c02a4f1754832e68f57e39d9c6c7de957ce1f2d951a438ebe5463789feee084e');
+  const notice=fs.readFileSync(path.join(dir,'README.txt'),'utf8');
+  assert.match(notice,/851チカラヅヨク/);
+  assert.match(notice,/851fontTerm\.html/);
+});

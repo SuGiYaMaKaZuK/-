@@ -20,6 +20,22 @@
     title:['upper','lower'], ask:['lead','question'], board:['heading','nw','ne','sw','se','summary'],
     aside:['note'],columns:['columns'],end:['accent','closing','tag','tail']
   };
+  // Blank names in older saved openers also mean the built-in title face.
+  const titleFont='851チカラヅヨク-かなA';
+  const fontAlias='NOLAB-851Chikara-A';
+  function builtIn(name) {
+    const key=(name || '').normalize('NFKC').toUpperCase().replace(/[\s-]/g,'');
+    return !key || key==='851チカラヅヨクかなA' || key==='851チカラヅヨク' || key==='851CHIKARADZUYOKUKANAA';
+  }
+  function needsFont(p) {
+    if(!p || p.mode!=='impact')return false;
+    const s=p.impact;
+    return (s.part==='all' || s.part==='title') && builtIn(s.titleFont) && !!(s.upper.trim() || s.lower.trim());
+  }
+  function titleFace(name,size) {
+    const local=builtIn(name);
+    return (local?'400 ':'700 ')+size+'px '+fonts.family(local?fontAlias:name,'"Yu Gothic","Meiryo","Noto Sans CJK JP",sans-serif');
+  }
   const labels=['タイトル背景','左上','右上','左下','右下'];
   const slide=[503,549,608,640];
   const parts=part=>part==='all'?scenes:scenes.filter(s=>s.id===part);
@@ -31,7 +47,7 @@
       heading:'編集',nw:'カット',ne:'エフェクト',sw:'テロップ',se:'etc.',summary:'様々な工夫',
       note:'そこで私思いついたんですけど', columns:'それぞれの分野を\n有名な実況者様の\nマネして作ったら',
       accent:'最強',closing:'の動画が完成するのでは？',tag:'情報過多',tail:'でとんでもないことになりそう',
-      titleFont:'',askFont:'',boardFont:'',asideFont:'',columnsFont:'',endFont:'',
+      titleFont,askFont:'',boardFont:'',asideFont:'',columnsFont:'',endFont:'',
       titleColor:'#ffffff',askColor:'#6254f6',boardColor:'#ee752c',asideColor:'#c52035',
       columnsColor:'#ef4964',endColor:'#c0000a',tagColor:'#f1a05a',
       shake:100, depth:100, rgb:100, burst:true, checks:true, grid:true, glitch:true, icons:true
@@ -204,6 +220,6 @@
     if (k.id==='aside') return 788;
     return f>=1142?1142:f>=1048?1048:-1;
   }
-  return {defaults,validate,scenes,labels,fields,parts,timing,at,time,peek,choose,limit,duration,hold,slots,entry,mediaWindow,
+  return {titleFont,fontAlias,builtIn,needsFont,titleFace,defaults,validate,scenes,labels,fields,parts,timing,at,time,peek,choose,limit,duration,hold,slots,entry,mediaWindow,
     resize,box,artSize,mediaRect,hit,stillState,seconds:end/60};
 }));

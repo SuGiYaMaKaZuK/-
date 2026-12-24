@@ -446,3 +446,16 @@ test('date titles share independent fonts and image placement, and transparent t
   assert.deepEqual(await fs.readFile(background.mediaPath),await fs.readFile(image));
   assert.deepEqual(Model.validate(restored),[]);
 });
+
+test('edited impact titles carry the selected family and never copy private font files into a share',async t=>{
+  const {transfer,file,dest}=await fixture(t),state=Lib.create(),target=Lib.create();
+  const p=Model.createProject('impact');
+  require('../js/impact').choose(p,'title');
+  p.impact.upper='配信の準備';p.impact.lower='できました！';
+  Lib.savePreset(state,{name:'配信の準備',groupId:'main',project:p});
+  assert.equal((await transfer.pack(state,'all',file)).files,0);
+  assert.ok((await fs.stat(file)).size<32000);
+  await transfer.unpack(file,dest,apply=>apply(target));
+  assert.deepEqual(target.presets[0].project.impact,p.impact);
+  assert.equal(target.presets[0].project.impact.titleFont,'851チカラヅヨク-かなA');
+});

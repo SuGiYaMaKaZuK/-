@@ -23,7 +23,7 @@ $extensionPath = Join-Path $env:APPDATA 'Adobe\CEP\extensions\com.cardreveal.pan
 $extensionPath = [IO.Path]::GetFullPath($extensionPath).TrimEnd('\', '/')
 $debugRegistryPath = 'HKCU:\Software\Adobe\CSXS.12'
 
-foreach ($relativePath in @('CSXS\manifest.xml', 'index.html', 'js\host.jsx')) {
+foreach ($relativePath in @('CSXS\manifest.xml', 'index.html', 'js\host.jsx', 'css\fonts\851-chikara-a.woff2')) {
     if (-not (Test-Path -LiteralPath (Join-Path $sourcePath $relativePath) -PathType Leaf)) {
         throw "必要なファイルがありません: $relativePath。ZIP をすべて展開してから実行してください。"
     }
@@ -61,7 +61,7 @@ if (-not [string]::Equals($sourcePath, $extensionPath, [StringComparison]::Ordin
 }
 
 # Premiere discovers the panel through these files before it starts the renderer.
-foreach ($relativePath in @('CSXS\manifest.xml', 'index.html', 'js\host.jsx')) {
+foreach ($relativePath in @('CSXS\manifest.xml', 'index.html', 'js\host.jsx', 'css\fonts\851-chikara-a.woff2')) {
     $sourceFile = Join-Path $sourcePath $relativePath
     $installedFile = Join-Path $extensionPath $relativePath
     if ((Get-FileHash -LiteralPath $sourceFile).Hash -ne (Get-FileHash -LiteralPath $installedFile).Hash) {

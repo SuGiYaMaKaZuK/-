@@ -302,7 +302,7 @@
     timePreview.draw(ctx,project,currentTime,[item && item.ready?item.el:null]);
   }
   function isImpact(){return project.mode==='impact';}
-  var impactPreview=null;
+  var impactPreview=null, waitingForTitle=false, titleFontError=null;
   function releaseImpact(){
     if(impactPreview)impactPreview.clear();
     impactPreview=null;
@@ -356,7 +356,18 @@
       }
       if(item.ready)images[slot]=item.el;
     }
-    impactPreview.draw(ctx,project,time,images);
+    if(CardImpact.needsFont(project) && !Bridge.impactFontReady && !titleFontError){
+      if(!waitingForTitle){
+        waitingForTitle=true;
+        Bridge.loadImpactFont().catch(function(error){
+          titleFontError=error;
+          if(CardImpact.needsFont(project))status(error.message,true);
+        }).then(function(){
+          waitingForTitle=false;
+          if(CardImpact.needsFont(project) && $('editor-dialog').open)draw();
+        });
+      }
+    }else impactPreview.draw(ctx,project,time,images);
     impactPanel.track(time);
     const id=CardImpact.at(project,time).id;
     if(id!==impactPanel.selected() && !renderBusy) {
@@ -1735,6 +1746,12 @@
       return;
     }
     if(snapshot && snapshot.mode==='impact'){
+      if(CardImpact.needsFont(snapshot) && !Bridge.impactFontReady && !titleFontError){
+        Bridge.loadImpactFont().catch(function(error){titleFontError=error;}).then(function(){
+          if(target.isConnected)drawPresetThumbnail(target,item,snapshot);
+        });
+        return;
+      }
       var artist=CardImpactArt.create(spinCanvas);
       c.save();c.scale(w/snapshot.width,h/snapshot.height);
       try{artist.draw(c,snapshot,CardImpact.peek(snapshot));}finally{c.restore();artist.clear();}
@@ -1822,6 +1839,8 @@
     if(isImpact())focusImpactSlot(c);loadMedia(c,{path:c.mediaPath,type:c.mediaType});edited();renderCards();renderEditor();draw();status('素材と配置の素材と大きさ・X/Yを適用しました。動きと枠の設定はそのままです。');
   },isDirty:function(){return dirty;},setDirty:function(value){dirty=!!value;},isBusy:function(){return renderBusy;},isMediaPending:function(){return activeCards().some(function(c){return media[c.id] && !media[c.id].ready && !media[c.id].failed;});},pause:function(){setPlaying(false);},fit:fitPreview,thumbnail:function(snapshot){
     var target=document.createElement('canvas');target.width=320;target.height=180;
+    // A save made during the first font read can regenerate its thumbnail later.
+    if(CardImpact.needsFont(snapshot) && !Bridge.impactFontReady)return null;
     if(snapshot && (snapshot.mode==='line' || snapshot.mode==='impact' || snapshot.mode==='time')){drawPresetThumbnail(target,{},snapshot);return target.toDataURL('image/jpeg',.86);}
     var context=target.getContext('2d');
     try{context.fillStyle='#101114';context.fillRect(0,0,320,180);var factor=Math.min(320/canvas.width,180/canvas.height),w=canvas.width*factor,h=canvas.height*factor;context.drawImage(canvas,(320-w)/2,(180-h)/2,w,h);return target.toDataURL('image/jpeg',.72);}catch(error){

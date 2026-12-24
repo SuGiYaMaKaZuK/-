@@ -11,7 +11,8 @@ function fontStamp(p,make) {
   try{
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     for(const s of scene.parts(p.impact.part)) {
-      ctx.font='700 48px '+require('./fonts').family(p.impact[s.id+'Font'],'"Yu Gothic","Meiryo","Noto Sans CJK JP",sans-serif');
+      ctx.font=s.id==='title'?scene.titleFace(p.impact.titleFont,48):
+        '700 48px '+require('./fonts').family(p.impact[s.id+'Font'],'"Yu Gothic","Meiryo","Noto Sans CJK JP",sans-serif');
       for(const key of scene.fields[s.id]) {
         const text=Array.from(p.impact[key].normalize('NFC'));
         for(let offset=0;offset<text.length;offset+=8) {

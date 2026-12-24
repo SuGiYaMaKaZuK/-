@@ -1,16 +1,24 @@
-# NOLAB-kid v0.49.0
+# NOLAB-kid v0.49.1
 
-Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**日時テロップ**、爆発オープニング、縦動画リング、折れ線グラフ、カード、分割など14種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
+Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**爆発オープニング**、日時テロップ、縦動画リング、折れ線グラフ、カード、分割など14種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.49.0.zip)　[日時テロップの見本（3秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/time-demo.mp4)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.49.1.zip)　[タイトルの文を差し替えた見本（約6.5秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-font.mp4)　[日時テロップの見本（3秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/time-demo.mp4)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.49.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.49.1.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.49.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.49.1** を確認できます。
+
+## 爆発タイトルの書体
+
+**プラグイン → # 元素材 → 爆発オープニング → タイトル** で、上段と下段の文字をそのまま書き換えてください。「人の編集を」「丸パクリしたい!!」と同じ **851チカラヅヨク-かなA** で表示されます。フォントをWindowsに追加する作業はありません。
+
+- 以前にほかの書体を選んだ場合は、フォント欄を空にするか、**選択** で「851」を検索して **851チカラヅヨク-かなA（標準）** を適用します。
+- 以前の標準設定はパネルで開き直すと新しい書体になります。すでに書き出した動画に反映するには、もう一度書き出してください。ほかの5場面の書体は変わりません。
+- [初期文と差し替えの動画見本](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-font.mp4)　[編集画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/main/docs/impact-panel.png)　[全6場面の使い方](#爆発オープニング)
 
 ## 日時テロップ
 
@@ -67,11 +75,11 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**日時テロ
 | 縦書き | 字幕、文字色。改行で右から左へ最大6列 |
 | 締め | 強調と続き、追記とその色、最後の画面を延ばす秒数 |
 
-- タイトルの初期文には専用の手描き文字を使っています。文章やフォントを変更しても、立体感、色ずれ、揺れは残ります。入力したフォント名を消すと標準に戻ります。
+- タイトルの標準書体は **851チカラヅヨク-かなA** です。文章を変更しても、筆のかすれ、立体感、色ずれ、揺れは残ります。書体を変えるときは「選択」を押すと、入力中のタイトルで見比べられます。
 - エクスプローラーから「タイトル背景」や4分割の各枠に画像・動画をドロップできます。「選択」でも追加できます。素材の位置はプレビュー上のドラッグやX・Yで調整します。図解の素材はその枠の登場から再生し、短い動画は最後の絵で止まります。
 - 「場面を編集」の秒数はその場面を、「基本の設定」の長さは書き出す範囲全体を変更します。「締め」の追記は初期設定では最後の7フレームだけです。**最後の画面を延ばす（秒）** に「2」と入れると、手前のタイミングを変えずに2秒延ばせます。
 - **背景の種類 → 透過** で市松模様や方眼を消し、Premiere上の動画に重ねられます。追加した背景画像や爆発も消したい場合は、素材を外して「爆発」をオフにします。
-- 書き出しは無音のProRes 4444 MOVです。音声はPremiereで合わせます。保存した演出を別のPCに渡すときは両方のPCにv0.47以降を入れ、同じフォントを用意してください。すべての場面の素材をグループ共有する場合は、1場面だけの指定を解除して保存してください。
+- 書き出しは無音のProRes 4444 MOVです。音声はPremiereで合わせます。同梱の書体を使って共有する場合は、双方のPCをv0.49.1以降に更新してください。個別に指定した書体は相手のPCにも必要です。すべての場面の素材をグループ共有する場合は、1場面だけの指定を解除して保存してください。
 
 ## 縦動画リングの画質と4K出力
 
@@ -225,7 +233,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**日時テロ
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.49.0 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.49.1 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 
@@ -471,7 +479,13 @@ v0.28.1では、8種類の演出すべてでProRes 4444のエンコードを高�
 
 グループ・保存済み演出・素材と配置・画像動画の振り分けは、同じPCのパネル内に保存します。JSON保存／JSONを開くは演出1件の設定用で、ライブラリや素材グループ全体のバックアップではありません。
 
+## 同梱フォントについて
+
+[851チカラヅヨク Ver 0.04 かなA](https://pm85122.onamae.jp/851ch-dz.html) は 8:51:22 pm 氏の書体です。フォントには[作者の利用規約](https://pm85122.onamae.jp/851fontTerm.html)が適用され、ソースコードのMITライセンスの対象外です。パネル用にWOFF2に変換し、3,859文字の輪郭と送り幅を保持しました。未収録の文字はPC側の日本語フォントで補うため、PCによって一部の文字が異なる場合があります。[変換内容と出典](https://github.com/SuGiYaMaKaZuK/-/blob/main/css/fonts/README.txt)
+
 ## 開発・確認状況
+
+爆発タイトルは `node tests/impact-ui-smoke.cjs` でフォントの選択・復帰と文字幅を、`node tests/impact-render-smoke.cjs` で実際のMOVとプレビューの一致を検証します。環境変数 `IMPACT_4K=1` で4K出力も確認できます。
 
 日時テロップは `node tests/time-ui-smoke.cjs` でパネル操作と登場時の画素を、`node tests/time-render-smoke.cjs` でMOVの透過・時刻・背景・静止区間を検証します。前者はPlaywrightとChromium、後者は `@napi-rs/canvas`、FFmpeg、FFprobeを使います。環境変数 `TIME_4K=1` で縦横の4K書き出しも検証します。
 
