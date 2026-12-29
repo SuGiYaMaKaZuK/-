@@ -459,3 +459,28 @@ test('edited impact titles carry the selected family and never copy private font
   assert.deepEqual(target.presets[0].project.impact,p.impact);
   assert.equal(target.presets[0].project.impact.titleFont,'851チカラヅヨク-かなA');
 });
+
+test('group transfer keeps both score layouts and one lossless copy of a reused movie',async t=>{
+  const {transfer,file,dest,video}=await fixture(t),state=Lib.create(),target=Lib.create();
+  const p=Model.createProject('score');
+  Object.assign(p.cards[0],{mediaPath:video,mediaType:'video',mediaOffset:1.37,mediaScale:125,mediaX:-5,mediaY:7});
+  Object.assign(p.score,{rows:[{label:'試合数',value:'12戦'}],delimiter:'',message:'今日の記録\n更新しました',width:970,shift:-34,fit:'contain'});
+  const group=Lib.addGroup(state,'大会');
+  Lib.savePreset(state,{name:'試合',groupId:group.id,project:p});
+  p.score.mode='text';p.score.font='游明朝';p.score.align='center';
+  Lib.savePreset(state,{name:'まとめ',groupId:group.id,project:p});
+  await assert.rejects(transfer.pack(state,'all',file,{legacy:true}),/v0.50/);
+  const saved=await transfer.pack(state,'group:'+group.id,file);
+  assert.equal(saved.files,1);
+  await transfer.unpack(file,dest,apply=>apply(target));
+  assert.equal(target.presets.length,2);
+  for(const [i,preset] of target.presets.entries()){
+    const project=preset.project,card=project.cards[0];
+    assert.deepEqual(Model.validate(project),[]);
+    assert.deepEqual(project.score,state.presets[i].project.score);
+    assert.deepEqual([card.mediaOffset,card.mediaScale,card.mediaX,card.mediaY],[1.37,125,-5,7]);
+    assert.notEqual(card.mediaPath,video);
+    assert.deepEqual(await fs.readFile(card.mediaPath),await fs.readFile(video));
+    assert.equal(card.mediaPath,target.presets[0].project.cards[0].mediaPath);
+  }
+});

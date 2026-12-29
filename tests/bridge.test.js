@@ -12,7 +12,7 @@ const chartSource = fs.readFileSync(path.join(__dirname, '../js/line-chart.js'),
 const pipsSource = fs.readFileSync(path.join(__dirname, '../js/pips.js'), 'utf8');
 const pickupSource = fs.readFileSync(path.join(__dirname, '../js/spin-pickup.js'), 'utf8');
 const spinSource = fs.readFileSync(path.join(__dirname, '../js/spin.js'), 'utf8');
-const modelSource = ['impact','time-numerals','time-title','model'].map(name=>fs.readFileSync(path.join(__dirname,'../js/'+name+'.js'),'utf8')).join('\n');
+const modelSource = ['impact','time-numerals','time-title','scoreboard','model'].map(name=>fs.readFileSync(path.join(__dirname,'../js/'+name+'.js'),'utf8')).join('\n');
 
 function setup(options = {}) {
   const root = options.root || path.resolve('/tmp/カード %20 "演出"\u2028');
@@ -396,4 +396,44 @@ test('a missing built-in face never silently exports replacement lettering or bl
   assert.equal((await env.api.render(p)).imported,true);
   p.impact.titleFont='';p.impact.part='ask';p.duration=p.impact.lengths[1]/60;
   assert.equal((await env.api.render(p)).imported,true);
+});
+
+test('CEP shares the local scoreboard face between preview and export, independently of title fonts', async()=>{
+  const files=[],names=[];
+  let finish;
+  const delaying=new Promise(resolve=>{finish=resolve;});
+  const env=setup({
+    fs:{promises:{readFile:async file=>{files.push(file);return Buffer.from('wOF2');}}},
+    fontWindow:{
+      FontFace:class {constructor(name){names.push(name);} load(){return delaying;}},
+      document:{fonts:{add(){}}}
+    }
+  });
+  const p=env.model.createProject('score');
+  p.score.rows[1].value='99勝';
+  const pending=env.api.loadScoreFont(),movie=env.api.render(p);
+  assert.equal(pending,env.api.loadScoreFont());
+  assert.deepEqual(files,[path.join(env.root,'css','fonts','score-mincho.woff2')]);
+  assert.equal(env.api.scoreFontReady,false);
+  assert.equal(env.scripts.length,0);
+  assert.equal(env.rendered.length,0);
+  finish();
+  assert.ok((await movie).imported);
+  assert.deepEqual(names,['NOLAB-Score-Mincho']);
+  assert.equal(env.api.scoreFontReady,true);
+  assert.equal(env.api.impactFontReady,false);
+  assert.equal(env.rendered[0].project.score.rows[1].value,'99勝');
+  await env.api.render(p);
+  assert.equal(files.length,1);
+});
+
+test('a missing score face reports its name, without blocking custom fonts or blank overlays',async()=>{
+  const env=setup({fs:{promises:{readFile:async()=>{throw Error('ENOENT');}}}});
+  const p=env.model.createProject('score');
+  await assert.rejects(env.api.render(p),/戦績明朝/);
+  assert.equal(env.scripts.length,0);
+  p.score.font='游明朝';
+  assert.ok((await env.api.render(p)).imported);
+  p.score.font='';p.score.mode='text';p.score.message='';
+  assert.ok((await env.api.render(p)).imported);
 });

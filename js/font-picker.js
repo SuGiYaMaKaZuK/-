@@ -15,13 +15,24 @@
   function isImpactTitle() {
     return target && target.id==='impact-font' && get('impact-scene').value==='title';
   }
+  function bundledFace(){
+    if(target && target.id==='score-font')return {
+      name:CardScore.fontName,alias:CardScore.fontAlias,match:CardScore.builtIn,load:CardBridge.loadScoreFont,
+      hints:'せんせきみんちょう score mincho'
+    };
+    if(isImpactTitle())return {
+      name:CardImpact.titleFont,alias:CardImpact.fontAlias,match:CardImpact.builtIn,load:CardBridge.loadImpactFont,
+      hints:'851CHIKARA-DZUYOKU-KANA-A'
+    };
+    return null;
+  }
   function updateSample() {
     apply.disabled=list.selectedIndex<0;
-    var bundled=isImpactTitle() && list.selectedIndex>=0 && CardImpact.builtIn(list.value);
-    if (bundled) CardBridge.loadImpactFont().catch(function(error){
-      if (dialog.open && isImpactTitle() && CardImpact.builtIn(list.value)) notice.textContent=error.message;
+    var face=bundledFace(),bundled=face && list.selectedIndex>=0 && face.match(list.value);
+    if (bundled) face.load().catch(function(error){
+      if (dialog.open && bundledFace() && bundledFace().name===face.name && face.match(list.value)) notice.textContent=error.message;
     });
-    sample.style.fontFamily=CardFonts.textFamily(bundled?CardImpact.fontAlias:list.value,sample.textContent,'sans-serif');
+    sample.style.fontFamily=CardFonts.textFamily(bundled?face.alias:list.value,sample.textContent,'sans-serif');
   }
   function refreshList() {
     if (!dialog.open || !target) return;
@@ -30,21 +41,22 @@
     var query=searchKey(search.value);
     var results=names.filter(function (name) { return searchKey(name).includes(query); });
     var options=document.createDocumentFragment();
-    if (isImpactTitle()) {
-      results=results.filter(function(name){return !CardImpact.builtIn(name);});
-      if (searchKey(CardImpact.titleFont+' 標準 851CHIKARA-DZUYOKU-KANA-A').includes(query)) {
-        options.appendChild(new Option(CardImpact.titleFont+'（標準）',CardImpact.titleFont));
+    var face=bundledFace();
+    if (face) {
+      results=results.filter(function(name){return !face.match(name);});
+      if (searchKey(face.name+' 標準 '+face.hints).includes(query)) {
+        options.appendChild(new Option(face.name+'（標準）',face.name));
       }
     } else if (!query) options.appendChild(new Option('標準の書体',''));
     results.forEach(function (name) { options.appendChild(new Option(name,name)); });
     list.replaceChildren(options);
-    list.value=isImpactTitle() && CardImpact.builtIn(selected)?CardImpact.titleFont:selected;
+    list.value=face && face.match(selected)?face.name:selected;
     if (list.selectedIndex<0 && list.options.length) list.selectedIndex=0;
     updateSample();
     notice.textContent=pending ? 'Windowsのフォントを読み込み中…' :
       !list.options.length ? '一致する書体がありません。フォント欄に直接入力することもできます。' :
       !installed.length ? '標準候補を表示中。インストール済みの書体名は直接入力できます。' :
-      (isImpactTitle()?list.options.length:results.length)+' 件';
+      (face?list.options.length:results.length)+' 件';
   }
   async function loadFamilies() {
     if (pending) return pending;
@@ -79,7 +91,11 @@
       if (window.CardPanel.isBusy()) return;
       target=input; selected=input.value; search.value='';
       sample.textContent=sampleText;
-      if (isImpactTitle()) {
+      if (input.id==='score-font') {
+        var s=CardPanel.getProject().score;
+        var line=s.mode==='text'?s.message:s.rows[0].label+' '+s.delimiter+' '+s.rows[0].value;
+        sample.textContent=Array.from(line.trim() || sampleText).slice(0,22).join('');
+      }else if (isImpactTitle()) {
         var title=CardPanel.getProject().impact;
         var phrase=[title.upper.trim(),title.lower.trim()].filter(Boolean).join('　');
         if (phrase) sample.textContent=Array.from(phrase).slice(0,19).join('');

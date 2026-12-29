@@ -18,3 +18,16 @@ NOLAB-kid用に原本を横書き用のWOFF2形式に変換しました。空の
 送り幅を保持しています。ヒンティングと縦組み用の情報などを取り除き、
 PCに導入済みのフォントと区別するため内部名をNOLAB-851Chikara-Aに変更しました。
 Windowsのシステムフォントとしては登録しません。
+
+戦績明朝（NOLAB-Score-Mincho）
+同梱ファイル　score-mincho.woff2
+原本　Noto Serif JP 2.003（ウェイト900）
+取得元　https://github.com/google/fonts/tree/main/ofl/notoserifjp
+原本のSHA-256　2fd527ba12b6a44ec30d796d633360da0aeba6c5d4af1304ce12bb4dc15a7dfc
+
+「動画＋テキスト」用に横書きの日本語・英数・記号を収録した改変版です。
+半角数字の形と送り幅を調整し、「1」「2」を描き直して内部名を変更しました。
+変更手順はリポジトリの tools/build-score-font.py を参照してください。
+Windowsのシステムフォントとしては登録しません。
+原本と改変版には SIL Open Font License 1.1 が適用されます。
+著作権表示とライセンス全文は同じフォルダーの score-OFL.txt に収録しています。

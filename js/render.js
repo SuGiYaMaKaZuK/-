@@ -13,7 +13,7 @@ const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 
 const activeCards = model.activeCards;
-const canvasModes = new Set(['mystery','relic','pips','line','showcase','gallery','impact','spin','time']);
+const canvasModes = new Set(['mystery','relic','pips','line','showcase','gallery','impact','spin','time','score']);
 // Fixed QP 1 keeps the finest quantization instead of searching for a
 // bitrate-constrained quantizer for every slice. Preserve profile and alpha.
 const proRes4444 = ['-c:v', 'prores_ks', '-profile:v', '4', '-qscale:v', '1', '-pix_fmt', 'yuva444p10le'];
@@ -203,7 +203,7 @@ async function checkMedia(project, options) {
       // frame threads or the corresponding decode-ahead buffers.
       const args = ['-hide_banner', '-nostdin', '-loglevel', 'info', '-filter_threads','1',
         '-threads',card.mediaType==='video'?'2':'1'];
-      const precise = project.mode === 'quad' && offset > 0;
+      const precise = (project.mode === 'quad' || project.mode === 'score') && offset > 0;
       sourceSeek(args, offset, precise);
       const inspection = (precise ? alphaSource.playheadFilter(project.fps, tail) + ',' : '') + 'showinfo=checksum=0';
       args.push('-i', card.mediaPath, '-map', '0:v:0', '-vf', inspection);
@@ -294,7 +294,8 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
   let x;
   let y;
   if (source && source.width > 0 && source.height > 0) {
-    const rect = model.mediaRect(card, source.width, source.height, width, height);
+    const rect = project.mode==='score' ? require('./scoreboard').mediaRect(project,source.width,source.height)
+      : model.mediaRect(card, source.width, source.height, width, height);
     const visibleX = Math.max(0, rect.x), visibleY = Math.max(0, rect.y);
     const visibleRight = Math.min(width, rect.x + rect.width), visibleBottom = Math.min(height, rect.y + rect.height);
     if (visibleRight <= visibleX || visibleBottom <= visibleY) {
@@ -323,12 +324,13 @@ function mediaFrame(graph, input, prefix, width, height, project, card, startsAt
     if (scaledWidth * scaledHeight > 64000000) throw failure('MEDIA_TRANSFORM_TOO_LARGE', '素材を拡大するための画像サイズが大きすぎます。拡大率を下げるか、解像度の高い素材を選んでください。');
     transform = 'crop=w=' + sourceWidth + ':h=' + sourceHeight + ':x=' + sourceX + ':y=' + sourceY + ':exact=1,scale=' + scaledWidth + ':' + scaledHeight;
   } else {
-    const factor = 'max(' + width + '/iw,' + height + '/ih)*' + zoom;
+    const factor = (project.mode==='score' && project.score.fit==='contain'?'min(':'max(') + width + '/iw,' + height + '/ih)*' + zoom;
     transform = 'scale=w=\'max(1,round(iw*' + factor + '))\':h=\'max(1,round(ih*' + factor + '))\'';
     x = '\'floor((' + width + '-overlay_w)/2+' + panX + '+0.5)\'';
     y = '\'floor((' + height + '-overlay_h)/2+' + panY + '+0.5)\'';
   }
-  const precise = project.mode === 'quad' && card.mediaType === 'video';
+  if (project.mode==='score') transform += ':flags=lanczos+accurate_rnd';
+  const precise = (project.mode === 'quad' || project.mode === 'score') && card.mediaType === 'video';
   // Split entrances may fall between output frames. Carry that fraction
   // through the source clock and pad only whole frames after sampling.
   const ticks = Math.round(startsAt * fps * 1000000);
@@ -370,8 +372,42 @@ function mediaInput(args,card,source,fps,precise) {
   args.push('-i',card.mediaPath);
 }
 
+// Compose the movie directly in FFmpeg. Only one frame of Japanese text
+// crosses the CEP pipe, independent of the clip's duration and frame rate.
+function buildScoreArgs(p,outputPath,source) {
+  const card=p.cards[0],r=require('./scoreboard').layout(p).video,graph=[];
+  const args=['-hide_banner','-y','-nostdin','-loglevel','warning','-filter_complex_threads','2'];
+  if(card.mediaPath) mediaInput(args,card,source,p.fps,true);
+  args.push('-f','rawvideo','-pixel_format','rgba','-video_size',p.width+'x'+p.height,
+    '-framerate',String(p.fps),'-threads','1','-i','pipe:0');
+  const count=Math.ceil(p.fps*p.duration-1e-8);
+  graph.push('['+(card.mediaPath?1:0)+':v]loop=loop=-1:size=1:start=0,settb=1/'+p.fps+
+    ',setpts=N,fps='+p.fps+',trim=end_frame='+count+'[score]');
+  if(card.mediaPath){
+    const clip=mediaFrame(graph,0,'left',r.width,r.height,p,card,0,source);
+    graph.push('[score]['+clip+']overlay=x='+r.x+':y='+r.y+':format=auto:eof_action=repeat[combined]');
+  }
+  graph.push((card.mediaPath?'[combined]':'[score]')+'scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,'+
+    'format=yuva444p10le,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv[out]');
+  args.push('-filter_complex',graph.join(';'),'-map','[out]','-an','-colorspace','bt709','-color_primaries','bt709',
+    '-color_trc','bt709','-color_range','tv','-alpha_bits','16','-threads','2',...proRes4444,
+    '-vendor','apl0','-progress','pipe:1','-nostats',outputPath);
+  return args;
+}
+async function* scoreLayer(p,make,signal) {
+  const canvas=make(p.width,p.height),score=require('./scoreboard');
+  try{
+    if(signal.aborted)throw cancelled();
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    score.background(ctx,p);score.drawText(ctx,p);
+    const pixels=ctx.getImageData(0,0,p.width,p.height).data;
+    yield Buffer.from(pixels.buffer,pixels.byteOffset,pixels.byteLength);
+  } finally {canvas.width=canvas.height=1;}
+}
+
 function buildArgs(project, outputPath, sources, assets) {
   validate(project, outputPath);
+  if (project.mode==='score') return buildScoreArgs(project,outputPath,sources && sources[0]);
   if (canvasModes.has(project.mode)) {
     return ['-hide_banner','-y','-nostdin','-loglevel','warning','-f','rawvideo','-pixel_format','rgba',
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
@@ -696,7 +732,15 @@ async function render(project, options) {
   let assetDirectory;
   try {
     let assets;
-    if (project.mode==='pips' || project.mode==='line' || project.mode==='gallery') {
+    if (project.mode==='score') {
+      assets={frameStream:signal=>scoreLayer(project,options.createCanvas,signal)};
+      const count=Math.ceil(project.duration*project.fps-1e-8),held=require('./held-frames');
+      if (!options.disableHeldFrames && isStationaryImage(project.cards[0],sources[0]) && held.worthwhile(project,count-1,count)) {
+        assetDirectory=fs.mkdtempSync(path.join(os.tmpdir(),'nolab-score-'));
+        const copies=held.blockSize(count);
+        Object.assign(assets,held.create(assetDirectory,project,options,Array.from({length:count},(_,i)=>i%copies),copies));
+      }
+    } else if (project.mode==='pips' || project.mode==='line' || project.mode==='gallery') {
       const held=require('./held-frames');
       let plan, stream;
       if(project.mode==='gallery'){

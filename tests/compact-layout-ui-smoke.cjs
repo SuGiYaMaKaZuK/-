@@ -52,7 +52,13 @@ let browser;
   await ui('#empty-open-templates').click(); assert.equal(await ui('#template-panel-slot').isVisible(),true);
   for (const size of [{width:320,height:360},{width:384,height:420},{width:420,height:540},{width:760,height:420}]) {
     await page.setViewportSize(size);
-    for(const id of ['#template-time','#template-impact','#template-cards','#template-half','#template-trapezoid','#template-quad','#template-highlight','#template-mystery']) await onscreen(id);
+    for(const id of ['#template-score','#template-time','#template-impact','#template-cards','#template-half','#template-trapezoid','#template-quad','#template-highlight']) await onscreen(id);
+    // Keep eight tiles visible at the smallest size. Check every other item on scroll.
+    for(const tile of await ui('[data-template-mode]').all()){
+      await tile.evaluate(el=>el.scrollIntoView({block:'center'}));
+      await onscreen('#'+await tile.getAttribute('id'));
+    }
+    await ui('#template-score').evaluate(el=>el.scrollIntoView({block:'start'}));
     await fits('.studio-workspace'); await fits('#template-panel');
   }
   await page.setViewportSize({width:420,height:540});

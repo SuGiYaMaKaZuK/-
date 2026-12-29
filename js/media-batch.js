@@ -14,6 +14,7 @@
   }
   function labels(project) {
     const count = Model.activeCards(project).length;
+    if (project.mode === 'score') return ['左の動画'];
     if (project.mode === 'time') return ['背景'];
     if (project.mode === 'impact') {
       const names=['タイトル背景','左上','右上','左下','右下'];
@@ -122,7 +123,7 @@
       const active=Model.activeCards(project);
       slots=slots.map(slot=>project.cards.indexOf(active[slot]));
     }
-    slots.forEach((slot, i) => assign(project.cards[slot], files[i], project.mode === 'quad' || project.mode === 'time'));
+    slots.forEach((slot, i) => assign(project.cards[slot], files[i], project.mode === 'quad' || project.mode === 'time' || project.mode === 'score'));
     if (plan.previous < plan.labels.length) {
       const errors = Model.validate(project);
       if (errors.length) throw new Error(errors[0]);

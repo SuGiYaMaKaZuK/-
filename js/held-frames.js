@@ -48,6 +48,48 @@ function concatScript(timeline, fps) {
   return lines.join('\n') + '\n';
 }
 
+// FFmpeg 6.1 and some 7.0 builds omit "frame=" for a stream copy. After
+// a successful single-track mux, check the MOV sample tables in that case.
+// Seek over the (potentially multi-GB) mdat. Only read fixed-size headers.
+function matchesMovie(file,count,timebase) {
+  let fd;
+  try {
+    fd=fs.openSync(file,'r');
+    const header=Buffer.alloc(32);
+    function read(pos,size) {
+      if(fs.readSync(fd,header,0,size,pos)!==size)throw new Error('Incomplete MOV');
+      return header;
+    }
+    function child(box,name) {
+      let pos=box.start;
+      for(let i=0;i<128 && pos+8<=box.end;i++){
+        read(pos,8);
+        let size=header.readUInt32BE(0),prefix=8;
+        const type=header.toString('ascii',4,8);
+        if(size===1){size=Number(read(pos+8,8).readBigUInt64BE(0));prefix=16;}
+        if(size<prefix || size>box.end-pos)break;
+        if(type===name)return {start:pos+prefix,end:pos+size};
+        pos+=size;
+      }
+      throw new Error('Missing MOV table');
+    }
+    const movie=child({start:0,end:fs.fstatSync(fd).size},'moov');
+    const media=child(child(movie,'trak'),'mdia');
+    const mdhd=child(media,'mdhd');
+    const version=read(mdhd.start,1)[0];
+    const offset=version===1?20:12;
+    if(version>1 || mdhd.end-mdhd.start<offset+4 || read(mdhd.start+offset,4).readUInt32BE(0)!==timebase)return false;
+    const samples=child(child(media,'minf'),'stbl');
+    const sizes=child(samples,'stsz'),times=child(samples,'stts');
+    if(sizes.end-sizes.start<12 || times.end-times.start!==16)return false;
+    read(sizes.start,12);
+    if(header.readUInt32BE(8)!==count || (!header.readUInt32BE(4) && sizes.end-sizes.start!==12+4*count))return false;
+    read(times.start,16);
+    return header.readUInt32BE(4)===1 && header.readUInt32BE(8)===count && header.readUInt32BE(12)===1000;
+  } catch (_) { return false; }
+  finally { if(fd!==undefined)fs.closeSync(fd); }
+}
+
 function create(directory, project, options, timeline, uniqueCount) {
   const compactPath = path.join(directory, 'compact.mov');
   const manifest = path.join(directory, 'timeline.ffconcat');
@@ -64,7 +106,7 @@ function create(directory, project, options, timeline, uniqueCount) {
       '-video_track_timescale',String(timebase),'-progress','pipe:1','-nostats',destination];
     await new Promise((resolve,reject) => {
       const child = spawn(options.ffmpegPath || 'ffmpeg',args,{shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
-      let log = '', tail = '', launchError, frameCount = 0;
+      let log = '', tail = '', launchError, frameCount = null;
       function abort() { child.kill(); }
       if (signal) signal.addEventListener('abort',abort,{once:true});
       child.once('error',error => { launchError = error; });
@@ -73,16 +115,19 @@ function create(directory, project, options, timeline, uniqueCount) {
         const lines = (tail + chunk).split(/\r?\n/);
         tail = lines.pop();
         for (const line of lines) {
-          if (!/^frame=\s*\d+$/.test(line)) continue;
-          frameCount = Number(line.slice(6));
-          if (options.onProgress) options.onProgress(Math.min(.999,.9+.099*frameCount/timeline.length));
+          let done;
+          if (/^frame=\s*\d+$/.test(line)) done=frameCount=Number(line.slice(6));
+          else if (frameCount===null && /^out_time_us=\d+$/.test(line)) done=Number(line.slice(12))*project.fps/1000000;
+          else continue;
+          if (options.onProgress) options.onProgress(Math.min(.999,.9+.099*done/timeline.length));
         }
       });
       child.once('close',code => {
         if (signal) signal.removeEventListener('abort',abort);
         if (signal && signal.aborted) return reject(cancelled());
         if (launchError) return reject(launchError);
-        if (code === 0 && frameCount === timeline.length) return resolve();
+        if (code === 0 && (frameCount === timeline.length ||
+          (frameCount===null && matchesMovie(destination,timeline.length,timebase)))) return resolve();
         const error = new Error('静止区間をMOVに書き込めませんでした。');
         error.technicalDetails = log || 'Expected '+timeline.length+' frames, got '+frameCount;
         if (code === 0 || /bitstream filter|unknown (?:input )?format|unknown demuxer|unrecognized option|option .*not found/i.test(log)) error.code = 'HELD_FRAMES_UNSUPPORTED';

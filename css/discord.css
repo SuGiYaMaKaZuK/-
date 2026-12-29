@@ -887,3 +887,40 @@ body[data-mode=time] #preview.dragging { cursor:grabbing }
   #time-copy .time-row { margin-bottom:4px }
   #time-copy .time-type { margin-top:2px }
 }
+
+/* Left clip and right-hand text. Keep the controls on their respective sides. */
+body[data-mode=score] #sample-project,
+body[data-mode=score] .selected-editor:not(.score-has-source) {display:none}
+body[data-mode=score] #preview {cursor:pointer}
+body[data-mode=score] #preview.dragging {cursor:grabbing}
+body[data-mode=score] #preview-wrap.file-drag-over {outline:3px dashed #b1baff;outline-offset:-3px}
+#pane-media #score-frame,#pane-settings #score-settings {min-width:0;padding:8px 10px 10px}
+#pane-media #score-frame {padding-inline:0;border:0;border-top:1px solid #43464f;margin:12px 0 0}
+#score-frame legend {font-size:12px;font-weight:600;color:#ecedf3;padding-left:0}
+#score-frame label,#score-settings label {min-width:0;margin:0;color:#d4d7e2;font-size:11px}
+#score-frame input,#score-settings input,#score-settings textarea {box-sizing:border-box;min-width:0;margin:0;width:100%}
+#score-settings input[type=text],#score-settings textarea {font-size:12px;padding:6px;line-height:1.42}
+#score-settings textarea {display:block;min-height:94px;resize:vertical;margin:8px 0;color:#f7f8ff;background:#1c1d22;border-radius:5px;border:1px solid #474953}
+#score-frame button,#score-settings button {padding:4px 6px;min-height:28px;min-width:0;font-size:11px;white-space:nowrap}
+#score-frame .score-switch,#score-settings .score-switch {display:flex;gap:2px;background:#191a1e;border-radius:7px;padding:3px;margin:0 0 6px}
+#score-frame .score-switch button,#score-settings .score-switch button {flex:1 1 0;border:0;color:#bfc1ce;background:transparent}
+#score-frame .score-switch button:hover,#score-settings .score-switch button:hover {color:white;background:#393d4a}
+#score-frame .score-switch button[aria-pressed=true],#score-settings .score-switch button[aria-pressed=true] {background:#505cca;color:white}
+#score-frame .score-range,#score-settings .score-range {display:grid;grid-template-columns:38px minmax(0,1fr) 34px;align-items:center;gap:5px;min-height:29px}
+#score-frame output,#score-settings output {display:block;text-align:right;font-variant-numeric:tabular-nums}
+#score-reset-frame,#score-duration {display:block;margin-top:6px;width:100%}
+#score-settings .score-row {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) 22px;align-items:center;gap:4px;margin-top:4px}
+#score-settings .score-head {font-size:11px;color:#bec1cf;padding-left:4px}
+#score-settings .score-row button {background:transparent;color:#b8bac9;font-size:16px;border:0;padding:2px;line-height:1}
+#score-settings .score-row button:hover:not(:disabled){color:#ff9d9d;background:#9c3b4330}
+#score-settings .score-actions,#score-settings .score-ink {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:5px;margin-top:6px}
+#score-settings .score-actions label,#score-settings .score-ink label {display:flex;align-items:center;gap:5px;white-space:nowrap}
+#score-settings input[data-score=delimiter] {max-width:42px;text-align:center}
+#score-settings .font-field {min-width:0;margin:9px 0 5px;gap:5px}
+#score-settings .font-field input {margin-top:3px}
+#score-settings input[type=color] {width:30px;height:27px;padding:2px}
+#score-frame [hidden],#score-settings [hidden]{display:none}
+@media (max-width:880px) {
+  #score-settings .score-row {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) 30px}
+  #score-settings input[type=text],#score-settings textarea {font-size:13px}
+}

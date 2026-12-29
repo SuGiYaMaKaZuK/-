@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var api = window.CardBridge = { hasHost: false };
-  var connection = { version: '0.49.1', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
+  var connection = { version: '0.50.0', cepAvailable: !!(window.__adobe_cep__ && typeof window.__adobe_cep__.evalScript === 'function'), nodeAvailable: false, ready: false, initializationError: null, lastRequest: null }, requestId = 0;
   api.mediaTypeForName = function (name) {
     if (/\.(png|jpe?g|webp|bmp|tiff?)$/i.test(name)) return 'image';
     if (/\.(mp4|mov|m4v|avi|mkv|webm|mts|m2ts|mxf)$/i.test(name)) return 'video';
@@ -56,26 +56,29 @@
     });
     return project;
   };
-  // Keep the font private to this panel. CEP can read the local WOFF2 even
-  // when its file:// origin disallows URL-based font requests. Only load on use.
-  var titleFontTask;
-  api.impactFontReady = false;
-  api.loadImpactFont = function () {
-    if (!titleFontTask) titleFontTask = (async function () {
-      try {
-        var file = 'css/fonts/851-chikara-a.woff2';
-        var source = fs && root ? new Uint8Array(await fs.promises.readFile(path.join(root,file)))
-          : 'url("'+file+'") format("woff2")';
-        var face = new window.FontFace(window.CardImpact.fontAlias,source);
-        await face.load();
-        window.document.fonts.add(face);
-        api.impactFontReady = true;
-      } catch (error) {
-        throw new Error('内蔵フォント「851チカラヅヨク」を読み込めません。ZIPをすべて展開して再インストールするか、タイトルで別のフォントを選んでください。');
-      }
-    }());
-    return titleFontTask;
-  };
+  // CEP may block URL-based fonts from a file:// origin. Read the bundle
+  // once per face and share the same promise across previews and exports.
+  function localFace(key,file,alias,label) {
+    var pending;
+    api[key]=false;
+    return function () {
+      if(!pending)pending=(async function(){
+        try{
+          var source=fs && root?new Uint8Array(await fs.promises.readFile(path.join(root,file)))
+            : 'url("'+file+'") format("woff2")';
+          var face=new window.FontFace(alias(),source);
+          await face.load();
+          window.document.fonts.add(face);
+          api[key]=true;
+        }catch(error){
+          throw new Error('内蔵フォント「'+label+'」を読み込めません。ZIPをすべて展開して再インストールするか、別のフォントを選んでください。');
+        }
+      }());
+      return pending;
+    };
+  }
+  api.loadImpactFont=localFace('impactFontReady','css/fonts/851-chikara-a.woff2',function(){return window.CardImpact.fontAlias;},'851チカラヅヨク');
+  api.loadScoreFont=localFace('scoreFontReady','css/fonts/score-mincho.woff2',function(){return window.CardScore.fontAlias;},'戦績明朝');
   var nodeRequire = window.cep_node && window.cep_node.require ? window.cep_node.require : (typeof require === 'function' ? require : null);
   connection.nodeAvailable = !!nodeRequire;
   if (!connection.cepAvailable || !nodeRequire) { connection.initializationError = connection.cepAvailable ? 'Premiereは検出しましたが、ファイル機能（Node.js）が使えません。ZIPを展開してInstall.cmdで更新し、Premiereを再起動してください。' : 'Premiereとの接続がありません。Premiere内のエクステンションとして開いてください。'; return; }
@@ -375,6 +378,10 @@
     activeController = new AbortController();
     try {
       // Resolve the face before both the reuse signature and the first frame.
+      if (project.mode==='score' && window.CardScore.needsFont(project)) {
+        await api.loadScoreFont();
+        if (activeController.signal.aborted) return null;
+      }
       if (project.mode==='impact' && window.CardImpact.needsFont(project)) {
         await api.loadImpactFont();
         if (activeController.signal.aborted) return null;
