@@ -32,7 +32,7 @@ test('scene cues follow slot rank, including reused card timings and the first l
   model.applyMotionOrder(m,[4,2,3,1,0]);
   assert.equal(mystery.start(m,4),2.5);
   assert.ok(mystery.pose(m,4,.11,mystery.layout(m)[4]).opacity>mystery.pose(m,0,.11,mystery.layout(m)[0]).opacity);
-  const p=model.createProject('pips'); model.applyMotionOrder(p,[4,3,1,0,2,5]);
+  const p=model.createProject('pips'); model.applyMotionOrder(p,[4,3,1,0,2,5,6]);
   assert.equal(pips.phase(p.pips,0,4).fill,1);
   assert.equal(pips.phase(p.pips,0,0).fill,0);
   const cards=model.createProject('cards');

@@ -78,7 +78,7 @@
     }
     if (project.mode==='line' && project.line===undefined) project.line=chart.defaults();
     if (project.mode==='pips' && project.pips===undefined) project.pips=pips.defaults();
-    if (project.mode==='pips' && project.pips && typeof project.pips==='object' && project.pips.labels===undefined) project.pips.labels=pips.defaultLabels();
+    if (project.mode==='pips' && project.pips && typeof project.pips==='object' && project.pips.labels===undefined) project.pips.labels=pips.defaultLabels('P');
     if (project.mode==='relic' && project.relic===undefined) {
       project.relic={artIndex:2,title:'星鉄のメイス',description:'星鉄を鍛えて作ったメイス。\n銀色の穂先に、淡い星明かりを宿す。'};
     }
@@ -554,6 +554,8 @@
       if(!s || typeof s!=='object') errors.push('進行トラッカーの設定がありません。');
       else {
         range(s,'count',2,12,'マス数',true);range(s,'interval',.2,10,'点灯間隔');
+        if(s.flagSlot!==undefined)range(s,'flagSlot',0,12,'赤旗のマス',true);
+        if(s.loop!==undefined && typeof s.loop!=='boolean')errors.push('繰り返しの設定を確認してください。');
         if (!fonts.valid(s.titleFont) || !fonts.valid(s.subtitleFont)) errors.push('フォント名は128文字以内で入力してください。');
         if (s.labels!==undefined && (!Array.isArray(s.labels) || s.labels.length!==12 || !Array.from(s.labels).every(function(label){
           return label && typeof label.text==='string' && label.text.length<=40 && fonts.valid(label.font);

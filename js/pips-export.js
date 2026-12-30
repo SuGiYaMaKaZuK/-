@@ -1,16 +1,18 @@
 'use strict';
 const scene = require('./pips');
 
-// Once the fill is complete and the glow has gone, a pip has no remaining
-// time-dependent drawing state. Two rendered holds with the same lit pips match.
+// The flag can move even when its square is already lit. Cache only matching
+// settled poses, including the first slot in reverse or custom order.
 function staticState(settings, time) {
+  const flag = scene.flagPose(settings, time);
+  if (flag && flag.moving) return -1;
   let lit = 0;
   for (let i = 0; i < settings.count; i++) {
     const p = scene.phase(settings, time, i);
     if (p.glow > 0 || (p.fill > 0 && p.fill < 1)) return -1;
     if (p.fill === 1) lit++;
   }
-  return lit;
+  return flag ? lit + 16 : lit;
 }
 
 function framePlan(project) {

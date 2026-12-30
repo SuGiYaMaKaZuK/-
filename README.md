@@ -1,16 +1,19 @@
-# NOLAB-kid v0.50.0
+# NOLAB-kid v0.51.0
 
 Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**動画＋テキスト**、爆発オープニング、日時テロップ、縦動画リング、折れ線グラフ、カード、分割など15種類の演出を作れます。旧名は Card Reveal Studio です。上書き更新で保存済みの演出・素材・グループを引き継ぎます。
 
-[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.50.0.zip)　[動画＋テキストの見本（5秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/score-demo.mp4)　[操作画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/refs/heads/main/docs/score-panel.png)　[タイトルの文を差し替えた見本（約6.5秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-font.mp4)　[日時テロップの見本（3秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/time-demo.mp4)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
+**進行トラッカー** が7マスになりました。Day7の点灯に合わせて、赤い旗が上から降りて止まります。
+[Day1〜Day7の動画（約11秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/day7-tracker.mp4)　[完成画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/refs/heads/main/docs/day7-tracker.png)　[設定の使い方](#進行トラッカー)
+
+[更新用ZIP](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.51.0.zip)　[動画＋テキストの見本（5秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/score-demo.mp4)　[操作画面](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/refs/heads/main/docs/score-panel.png)　[タイトルの文を差し替えた見本（約6.5秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-font.mp4)　[日時テロップの見本（3秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/time-demo.mp4)　[爆発オープニングの見本（19.15秒・無音）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/impact-demo.mp4)　[背景に重ねた見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-alpha-demo.mp4)　[折れ線グラフの見本（6秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/line-demo.mp4)　[真横からの回転（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/spin-demo.mp4)　[2倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/speed-demo.mp4)　[1倍速で回して紹介（10秒）](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/docs/pickup-demo.mp4)　[別のPCに引き継ぐ](#別のpcに引き継ぐ)
 
 ## ダウンロードと更新
 
-1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.50.0.zip)します。
+1. [更新用ZIPをダウンロード](https://github.com/SuGiYaMaKaZuK/-/raw/refs/heads/main/NOLAB-kid-v0.51.0.zip)します。
 2. Premiereを終了し、ZIPを右クリックして **すべて展開** します。
 3. 展開した **Install.cmd** を実行します。管理者権限は不要です。
 4. 初回は描画用FFmpegを取得します。Premiereを起動し、**ウィンドウ → エクステンション → NOLAB-kid** を開きます。
-5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.50.0** を確認できます。
+5. 左端のプラグインアイコンにマウスを置くと、バージョン **v0.51.0** を確認できます。
 
 ## 動画＋テキスト
 
@@ -254,7 +257,7 @@ Windows版 Premiere Pro 26.x・27.x 用の編集パネルです。**動画＋テ
 
 - **原本を可逆圧縮（標準）**　同じ内容の部分は1回だけ収録します。動画は使用区間外の映像や音声も含め、原本の全データを復元します。MP4やJPEGはすでに圧縮されているため、小さくなる量は素材次第です。作成後に実際のサイズを表示します。
 - **設定のみ**　両方のPCに同じ素材がある場合に最小容量で渡せます。グループか演出を選び、「設定だけを共有ファイルに保存」を押します。原本も保存時のサムネイルも入りません。受信側では登録済みの素材を自動照合し、足りない原本だけを選びます。別フォルダーの素材も続けて選べます。名前を変えた素材も中身が一致すれば使えます。すべてそろうまで取り込みません。
-- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.50.0 でも取り込めます。
+- **旧版向け・圧縮なし**　相手のPCが v0.37.x または v0.38.x の場合に選びます。以前の .nolab は v0.51.0 でも取り込めます。
 
 原本入りの共有ファイルを取り込むと、素材は `%LOCALAPPDATA%\NOLAB-kid\Shared` に保存されます。「設定のみ」は受信側で照合した原本をその場所から使います。取り込み後は .nolab ファイルを外しても編集できます。使用中の素材は移動・削除しないでください。
 
@@ -342,15 +345,21 @@ v0.28.1では、8種類の演出すべてでProRes 4444のエンコードを高�
 
 ## 進行トラッカー
 
-**プラグイン → # 元素材 → 進行トラッカー** を開きます。素材の指定は不要です。線で結んだP1〜P6の四角が左から順に点灯し、点灯時に四角の光が一瞬広がります。すべて点灯した状態を少し保ち、次の周回はP1から始まります。
+![Day7の点灯と同時に赤い旗が上から降りる様子。末尾付近だけを繰り返す見本です。](https://raw.githubusercontent.com/SuGiYaMaKaZuK/-/refs/heads/main/docs/day7-flag.gif)
 
-**設定** でマス数（2〜12）、点灯間隔、色、見出し、サブタイトルを変更できます。初期設定は60fpsで間隔1.08秒。書き出した透過MOVをタイムラインの映像の上に重ねます。
+**プラグイン → # 元素材 → 進行トラッカー** を開きます。素材は不要です。Day1は最初から点灯し、2.40秒からDay2、7.80秒からDay7が点灯します。Day7の上に赤い旗が降り、少し弾んで8.20秒で止まります。最後まで7マスと旗が残ります。
+
+- **旗を確認** を押すと、旗が出る直前から再生します。長さが足りない場合は **旗まで延長** で余韻の分まで延ばせます。
+- **赤旗を出すマス** で旗の位置を変更できます。点灯順を変えても、選んだマスが点灯するときに旗が出ます。**なし** で旗を隠せます。**繰り返す** をオンにすると、全点灯のあと先頭に戻ります。
+- 旧版で保存した演出は元の設定で開きます。**7日間に設定** を押すと、見出し・書体・色・間隔を残し、マス数と先頭7個の文字、点灯順、赤旗、繰り返しを7日間の初期設定に戻します。変更は **元に戻す** で取り消せます。赤旗を別のPCでも表示するには両方でv0.51.0以降を使ってください。
+
+**設定** でマス数（2〜12）、点灯間隔、色、見出し、サブタイトルを変更できます。初期設定は60fpsで間隔1.08秒です。書き出した透過MOVをタイムラインの映像の上に重ねます。
 
 **設定 → 文字を編集するマス** でマスを選び、「マスの上の文字」に好きな名前を入力します。空欄にするとそのマスの文字を隠せます。マス数を一度減らしても、増やすと元の名前と書体に戻ります。
 
 見出し・サブタイトル・各マスの文字には、それぞれフォントを指定できます。ミステリーカード紹介も、各カードのアイテム名と紹介文で個別に指定できます。フォント欄はWindowsの書体名を検索または直接入力でき、空欄で元のデザインに戻ります。指定した書体がPCにない場合は標準書体で表示します。
 
-[動きの見本（MP4）](docs/progress-pips.mp4)
+[動きの見本（MP4）](docs/day7-tracker.mp4)　[Day7の表示（PNG）](docs/day7-tracker.png)
 
 ## 画像・動画を削除する
 

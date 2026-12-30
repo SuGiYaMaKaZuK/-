@@ -455,6 +455,11 @@
 
 body[data-mode="pips"] .selected-editor,body[data-mode="pips"] #sample-project,body[data-mode="pips"] #open-sabu-picker { display:none }
 @media(min-width:881px){body[data-mode="pips"] #editor-dialog .workspace,body.impact-no-media #editor-dialog .workspace{grid-template-columns:minmax(0,1fr) minmax(240px,30%)}}
+.pip-flag-options { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:7px 8px; margin-bottom:9px; }
+.pip-flag-options label, .pip-flag-options select { display:grid; min-width:0; width:100%; gap:3px; }
+.pip-flag-options button { min-height:28px; font-size:11px; padding:4px 9px; }
+#pips-settings .pip-loop { display:flex; align-self:center; align-items:center; gap:6px; cursor:pointer; }
+#pips-settings #pip-loop { appearance:auto; width:15px; height:15px; min-height:0; margin:0; cursor:pointer; }
 .pip-label-editor { display:grid; gap:6px; margin-top:8px; }
 #pips-settings .basic-fields > label, .pip-label-editor > label { min-width:0; }
 #pips-settings input, .pip-label-editor select, #mystery-settings [data-font-input] { min-width:0; max-width:100%; }

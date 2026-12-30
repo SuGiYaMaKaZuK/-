@@ -413,7 +413,7 @@ function buildArgs(project, outputPath, sources, assets) {
       '-video_size',project.width+'x'+project.height,'-framerate',String(project.fps),'-i','pipe:0',
       // A tagged Rec.709 matrix and the corresponding RGB conversion must
       // travel together, including through the packet-copy hold optimization.
-      '-an',...(project.mode==='spin' || project.mode==='impact' || project.mode==='time'?[
+      '-an',...(project.mode==='spin' || project.mode==='impact' || project.mode==='time' || project.mode==='pips'?[
         '-vf','scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv',
         '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv',
         '-alpha_bits','16'
